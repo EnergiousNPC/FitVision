@@ -1,2 +1,2 @@
-# FitVision-AI
-AI-powered personalized fitness and workout planning application
+# FitVision
+Personalized fitness and workout planning application
