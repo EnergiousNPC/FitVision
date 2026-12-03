@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'auth_widgets.dart';
 import 'registration_screen.dart';
+import '../home/home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -24,7 +25,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _validateForm() {
-    _formKey.currentState!.validate();
+    if (_formKey.currentState!.validate()) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (context) => const HomeScreen()),
+      );
+    }
   }
 
   void _openRegistration() {

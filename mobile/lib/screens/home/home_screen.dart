@@ -1,0 +1,498 @@
+import 'package:flutter/material.dart';
+
+import '../../utils/app_colors.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final _weeklyActivityKey = GlobalKey();
+  int _selectedDestination = 0;
+
+  static const _destinations = [
+    NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
+    NavigationDestination(
+      icon: Icon(Icons.fitness_center_outlined),
+      label: 'Workouts',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.sports_gymnastics_outlined),
+      label: 'Exercises',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.person_outline_rounded),
+      label: 'Profile',
+    ),
+  ];
+
+  void _openDestination(int index) {
+    setState(() {
+      _selectedDestination = index;
+    });
+  }
+
+  void _openProgress() {
+    setState(() {
+      _selectedDestination = 0;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _weeklyActivityKey.currentContext;
+      if (context != null) {
+        Scrollable.ensureVisible(
+          context,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('FitVision'),
+        actions: [
+          IconButton(
+            tooltip: 'Profile',
+            onPressed: () => _openDestination(3),
+            icon: const Icon(Icons.account_circle_outlined),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: _selectedDestination == 0
+            ? _buildDashboard(context)
+            : _buildComingSoon(context),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedDestination,
+        labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+        destinations: _destinations,
+        onDestinationSelected: _openDestination,
+      ),
+    );
+  }
+
+  Widget _buildDashboard(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final horizontalPadding = constraints.maxWidth < 360 ? 16.0 : 24.0;
+
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            20,
+            horizontalPadding,
+            28,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildWelcome(context),
+                  const SizedBox(height: 20),
+                  _buildProfileSummary(context),
+                  const SizedBox(height: 20),
+                  _buildTodayWorkout(context),
+                  const SizedBox(height: 20),
+                  _buildWeeklyActivity(context),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Quick access',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildQuickAccess(context, constraints.maxWidth),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildWelcome(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Good to see you, Alex',
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Ready to make today count?',
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProfileSummary(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 350;
+            final metrics = [
+              const _ProfileMetric(label: 'Weight', value: '72 kg'),
+              const _ProfileMetric(label: 'Height', value: '175 cm'),
+              const _ProfileMetric(label: 'Goal', value: 'Build muscle'),
+            ];
+
+            if (compact) {
+              return Wrap(spacing: 20, runSpacing: 12, children: metrics);
+            }
+
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: metrics,
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTodayWorkout(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Card(
+      color: colorScheme.primary,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Icon(Icons.bolt_rounded, color: colorScheme.secondary),
+                Text(
+                  "TODAY'S WORKOUT",
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: colorScheme.secondary,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Upper Body Strength',
+              style: theme.textTheme.headlineSmall?.copyWith(
+                color: colorScheme.onPrimary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '4 exercises  |  About 35 min',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onPrimary.withValues(alpha: 0.8),
+              ),
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Workout preview only. Tracking is coming soon.',
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Start workout'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWeeklyActivity(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      key: _weeklyActivityKey,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Weekly activity',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '3 of 5 workouts completed',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+              ),
+            ),
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: const LinearProgressIndicator(value: 0.6, minHeight: 8),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: const [
+                Expanded(
+                  child: Center(
+                    child: _ActivityDay(label: 'M', completed: true),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: _ActivityDay(label: 'T', completed: true),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: _ActivityDay(label: 'W', completed: false),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: _ActivityDay(label: 'T', completed: true),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: _ActivityDay(label: 'F', completed: false),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: _ActivityDay(label: 'S', completed: false),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: _ActivityDay(label: 'S', completed: false),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickAccess(BuildContext context, double availableWidth) {
+    final crossAxisCount = availableWidth >= 640 ? 3 : 2;
+    final aspectRatio = availableWidth < 360 ? 1.05 : 1.35;
+
+    return GridView.count(
+      crossAxisCount: crossAxisCount,
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+      childAspectRatio: aspectRatio,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        _QuickAccessCard(
+          title: 'Exercises',
+          subtitle: 'Browse movements',
+          icon: Icons.sports_gymnastics_outlined,
+          onTap: () => _openDestination(2),
+        ),
+        _QuickAccessCard(
+          title: 'Workout plan',
+          subtitle: 'View your schedule',
+          icon: Icons.calendar_month_outlined,
+          onTap: () => _openDestination(1),
+        ),
+        _QuickAccessCard(
+          title: 'Progress',
+          subtitle: 'Review this week',
+          icon: Icons.insights_outlined,
+          onTap: _openProgress,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildComingSoon(BuildContext context) {
+    final destination = _destinations[_selectedDestination];
+    final descriptions = {
+      1: 'Your workout plan will appear here.',
+      2: 'The exercise library is coming soon.',
+      3: 'Your profile details will appear here.',
+    };
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              destination.icon is Icon ? (destination.icon as Icon).icon : null,
+              size: 48,
+              color: Theme.of(context).colorScheme.secondary,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              destination.label,
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              descriptions[_selectedDestination] ?? 'Coming soon.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileMetric extends StatelessWidget {
+  const _ProfileMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(value, style: theme.textTheme.titleMedium),
+      ],
+    );
+  }
+}
+
+class _ActivityDay extends StatelessWidget {
+  const _ActivityDay({required this.label, required this.completed});
+
+  final String label;
+  final bool completed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: completed
+                ? colorScheme.secondary
+                : colorScheme.surfaceContainerHighest,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            completed ? Icons.check_rounded : Icons.remove_rounded,
+            size: 17,
+            color: completed
+                ? AppColors.deepNavy
+                : colorScheme.onSurface.withValues(alpha: 0.45),
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(label, style: Theme.of(context).textTheme.labelSmall),
+      ],
+    );
+  }
+}
+
+class _QuickAccessCard extends StatelessWidget {
+  const _QuickAccessCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Icon(icon, color: theme.colorScheme.secondary),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurface.withValues(
+                        alpha: 0.65,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
