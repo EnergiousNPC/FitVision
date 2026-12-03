@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fitvision/main.dart';
+import 'package:fitvision/screens/home/home_screen.dart';
 
 void main() {
   testWidgets('login screen is the app entry point', (
@@ -39,6 +40,54 @@ void main() {
     expect(find.text('Enter a password.'), findsOneWidget);
   });
 
+  testWidgets('valid login opens the home dashboard', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'alex@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'password123');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.text('Good to see you, Alex'), findsOneWidget);
+    expect(find.text('Upper Body Strength'), findsOneWidget);
+    expect(find.text('3 of 5 workouts completed'), findsOneWidget);
+  });
+
+  testWidgets('dashboard fits a narrow viewport', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Good to see you, Alex'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+
+  testWidgets('dashboard bottom navigation opens the exercises placeholder', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.sports_gymnastics_outlined),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('The exercise library is coming soon.'), findsOneWidget);
+  });
+
   testWidgets('login password can be shown and hidden', (
     WidgetTester tester,
   ) async {
@@ -60,6 +109,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const MyApp());
+    await tester.ensureVisible(find.text('Create account').first);
     await tester.tap(find.text('Create account').first);
     await tester.pumpAndSettle();
 
@@ -80,6 +130,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const MyApp());
+    await tester.ensureVisible(find.text('Create account').first);
     await tester.tap(find.text('Create account').first);
     await tester.pumpAndSettle();
 
