@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../profile/fitness_profile_screen.dart';
 import '../../utils/app_colors.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -30,9 +31,21 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   void _openDestination(int index) {
+    if (index == 3) {
+      _openProfile();
+      return;
+    }
     setState(() {
       _selectedDestination = index;
     });
+  }
+
+  void _openProfile() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => const FitnessProfileScreen(),
+      ),
+    );
   }
 
   void _openProgress() {
@@ -59,7 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           IconButton(
             tooltip: 'Profile',
-            onPressed: () => _openDestination(3),
+            onPressed: _openProfile,
             icon: const Icon(Icons.account_circle_outlined),
           ),
         ],

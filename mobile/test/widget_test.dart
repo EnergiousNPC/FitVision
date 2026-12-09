@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fitvision/main.dart';
 import 'package:fitvision/screens/home/home_screen.dart';
+import 'package:fitvision/screens/profile/fitness_profile_screen.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('login screen is the app entry point', (
     WidgetTester tester,
   ) async {
@@ -86,6 +92,167 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('The exercise library is coming soon.'), findsOneWidget);
+  });
+
+  testWidgets('profile tab opens the fitness profile screen', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Profile'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FitnessProfileScreen), findsOneWidget);
+    expect(find.text('Fitness profile'), findsOneWidget);
+    expect(find.text('Available equipment'), findsOneWidget);
+  });
+
+  testWidgets('profile button opens fitness profile screen', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+
+    await tester.tap(
+      find.widgetWithIcon(IconButton, Icons.account_circle_outlined),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FitnessProfileScreen), findsOneWidget);
+  });
+
+  testWidgets('fitness profile validates height and weight', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: FitnessProfileScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Save profile'));
+    await tester.tap(find.text('Save profile'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enter a valid height.'), findsOneWidget);
+    expect(find.text('Enter a valid weight.'), findsOneWidget);
+  });
+
+  testWidgets('fitness profile fits a narrow viewport', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpWidget(const MaterialApp(home: FitnessProfileScreen()));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Fitness profile'), findsOneWidget);
+    expect(find.text('Save profile'), findsOneWidget);
+
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+
+  testWidgets('fitness profile saves valid local form values', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: FitnessProfileScreen()));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), '175');
+    await tester.enterText(fields.at(1), '72');
+    await tester.ensureVisible(find.text('Save profile'));
+    await tester.tap(find.text('Save profile'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fitness profile saved on this device.'), findsOneWidget);
+  });
+
+  testWidgets('saved profile values remain when returning from another tab', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Profile'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), '168');
+    await tester.enterText(fields.at(1), '64');
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>).at(0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fat Loss').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Advanced').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilterChip, 'Dumbbells'));
+    await tester.tap(find.widgetWithText(FilterChip, 'Barbell'));
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, '5'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '5'));
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, '60 min'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '60 min'));
+    await tester.ensureVisible(find.text('Save profile'));
+    await tester.tap(find.text('Save profile'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fitness profile saved on this device.'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Profile'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final reopenedFields = find.byType(TextFormField);
+    expect(
+      tester.widget<TextFormField>(reopenedFields.at(0)).controller!.text,
+      '168',
+    );
+    expect(
+      tester.widget<TextFormField>(reopenedFields.at(1)).controller!.text,
+      '64',
+    );
+    expect(find.text('Fat Loss'), findsOneWidget);
+    expect(find.text('Advanced'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilterChip>(find.widgetWithText(FilterChip, 'Dumbbells'))
+          .selected,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<FilterChip>(find.widgetWithText(FilterChip, 'Barbell'))
+          .selected,
+      isTrue,
+    );
+    expect(
+      tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '5')).selected,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '60 min'))
+          .selected,
+      isTrue,
+    );
   });
 
   testWidgets('login password can be shown and hidden', (

@@ -1,0 +1,380 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class FitnessProfileScreen extends StatefulWidget {
+  const FitnessProfileScreen({super.key});
+
+  @override
+  State<FitnessProfileScreen> createState() => _FitnessProfileScreenState();
+}
+
+class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _heightController = TextEditingController();
+  final _weightController = TextEditingController();
+
+  static const _fitnessGoals = ['Muscle Gain', 'Fat Loss', 'General Fitness'];
+  static const _experienceLevels = ['Beginner', 'Intermediate', 'Advanced'];
+  static const _equipmentOptions = [
+    'Dumbbells',
+    'Barbell',
+    'Resistance Bands',
+    'Pull-up Bar',
+    'Gym Machines',
+    'No Equipment',
+  ];
+  static const _sessionDurations = [15, 30, 45, 60, 90];
+  static const _heightKey = 'fitness_profile_height';
+  static const _weightKey = 'fitness_profile_weight';
+  static const _fitnessGoalKey = 'fitness_profile_goal';
+  static const _experienceLevelKey = 'fitness_profile_experience';
+  static const _equipmentKey = 'fitness_profile_equipment';
+  static const _workoutDaysKey = 'fitness_profile_workout_days';
+  static const _sessionDurationKey = 'fitness_profile_session_duration';
+
+  String _fitnessGoal = _fitnessGoals.first;
+  String _experienceLevel = _experienceLevels.first;
+  final Set<String> _selectedEquipment = {};
+  int _workoutDays = 3;
+  int _sessionDuration = 45;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadProfile());
+  }
+
+  @override
+  void dispose() {
+    _heightController.dispose();
+    _weightController.dispose();
+    super.dispose();
+  }
+
+  String? _validateMeasurement(String? value, String label) {
+    final measurement = double.tryParse(value?.trim() ?? '');
+    if (measurement == null || measurement <= 0) {
+      return 'Enter a valid $label.';
+    }
+    return null;
+  }
+
+  void _toggleEquipment(String equipment, bool selected) {
+    setState(() {
+      if (equipment == 'No Equipment') {
+        if (selected) {
+          _selectedEquipment
+            ..clear()
+            ..add(equipment);
+        } else {
+          _selectedEquipment.remove(equipment);
+        }
+      } else {
+        _selectedEquipment.remove('No Equipment');
+        if (selected) {
+          _selectedEquipment.add(equipment);
+        } else {
+          _selectedEquipment.remove(equipment);
+        }
+      }
+    });
+  }
+
+  Future<void> _loadProfile() async {
+    final preferences = await SharedPreferences.getInstance();
+    final savedGoal = preferences.getString(_fitnessGoalKey);
+    final savedExperience = preferences.getString(_experienceLevelKey);
+    final savedEquipment = preferences.getStringList(_equipmentKey) ?? [];
+    final savedWorkoutDays = preferences.getInt(_workoutDaysKey);
+    final savedSessionDuration = preferences.getInt(_sessionDurationKey);
+    final equipment = savedEquipment.where(_equipmentOptions.contains).toSet();
+
+    if (equipment.contains('No Equipment')) {
+      equipment
+        ..clear()
+        ..add('No Equipment');
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _heightController.text = preferences.getString(_heightKey) ?? '';
+      _weightController.text = preferences.getString(_weightKey) ?? '';
+      _fitnessGoal = _fitnessGoals.contains(savedGoal)
+          ? savedGoal!
+          : _fitnessGoals.first;
+      _experienceLevel = _experienceLevels.contains(savedExperience)
+          ? savedExperience!
+          : _experienceLevels.first;
+      _selectedEquipment
+        ..clear()
+        ..addAll(equipment);
+      _workoutDays =
+          savedWorkoutDays != null &&
+              savedWorkoutDays >= 1 &&
+              savedWorkoutDays <= 7
+          ? savedWorkoutDays
+          : 3;
+      _sessionDuration = _sessionDurations.contains(savedSessionDuration)
+          ? savedSessionDuration!
+          : 45;
+      _isLoading = false;
+    });
+  }
+
+  Future<void> _saveProfile() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    final preferences = await SharedPreferences.getInstance();
+    await Future.wait([
+      preferences.setString(_heightKey, _heightController.text.trim()),
+      preferences.setString(_weightKey, _weightController.text.trim()),
+      preferences.setString(_fitnessGoalKey, _fitnessGoal),
+      preferences.setString(_experienceLevelKey, _experienceLevel),
+      preferences.setStringList(_equipmentKey, _selectedEquipment.toList()),
+      preferences.setInt(_workoutDaysKey, _workoutDays),
+      preferences.setInt(_sessionDurationKey, _sessionDuration),
+    ]);
+
+    if (!mounted) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Fitness profile saved on this device.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Fitness profile')),
+      body: SafeArea(
+        top: false,
+        child: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 680),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Your fitness details',
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Set your preferences to shape your workout experience.',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurface.withValues(
+                                alpha: 0.7,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          _buildMeasurements(context),
+                          const SizedBox(height: 24),
+                          _buildDropdown<String>(
+                            context: context,
+                            label: 'Fitness goal',
+                            value: _fitnessGoal,
+                            options: _fitnessGoals,
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => _fitnessGoal = value);
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 18),
+                          _buildDropdown<String>(
+                            context: context,
+                            label: 'Experience level',
+                            value: _experienceLevel,
+                            options: _experienceLevels,
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => _experienceLevel = value);
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 24),
+                          _buildSectionTitle(context, 'Available equipment'),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: _equipmentOptions.map((equipment) {
+                              final selected = _selectedEquipment.contains(
+                                equipment,
+                              );
+                              return FilterChip(
+                                label: Text(equipment),
+                                selected: selected,
+                                onSelected: (value) =>
+                                    _toggleEquipment(equipment, value),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 24),
+                          _buildSectionTitle(context, 'Workout days per week'),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: List.generate(7, (index) {
+                              final days = index + 1;
+                              return ChoiceChip(
+                                label: Text('$days'),
+                                selected: _workoutDays == days,
+                                onSelected: (_) {
+                                  setState(() => _workoutDays = days);
+                                },
+                              );
+                            }),
+                          ),
+                          const SizedBox(height: 24),
+                          _buildSectionTitle(context, 'Session duration'),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: _sessionDurations.map((minutes) {
+                              return ChoiceChip(
+                                label: Text('$minutes min'),
+                                selected: _sessionDuration == minutes,
+                                onSelected: (_) {
+                                  setState(() => _sessionDuration = minutes);
+                                },
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 32),
+                          FilledButton.icon(
+                            onPressed: _saveProfile,
+                            icon: const Icon(Icons.save_outlined),
+                            label: const Text('Save profile'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildMeasurements(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fields = [
+          _buildMeasurementField(
+            label: 'Height',
+            hint: 'e.g. 175',
+            unit: 'cm',
+            controller: _heightController,
+            validator: (value) => _validateMeasurement(value, 'height'),
+          ),
+          _buildMeasurementField(
+            label: 'Weight',
+            hint: 'e.g. 72',
+            unit: 'kg',
+            controller: _weightController,
+            validator: (value) => _validateMeasurement(value, 'weight'),
+          ),
+        ];
+
+        if (constraints.maxWidth < 440) {
+          return Column(
+            children: [fields[0], const SizedBox(height: 16), fields[1]],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: fields[0]),
+            const SizedBox(width: 16),
+            Expanded(child: fields[1]),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildMeasurementField({
+    required String label,
+    required String hint,
+    required String unit,
+    required TextEditingController controller,
+    required FormFieldValidator<String> validator,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+      ],
+      validator: validator,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        suffixText: unit,
+        border: const OutlineInputBorder(),
+      ),
+    );
+  }
+
+  Widget _buildDropdown<T>({
+    required BuildContext context,
+    required String label,
+    required T value,
+    required List<T> options,
+    required ValueChanged<T?> onChanged,
+  }) {
+    return DropdownButtonFormField<T>(
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
+      items: options
+          .map(
+            (option) => DropdownMenuItem<T>(
+              value: option,
+              child: Text(option.toString()),
+            ),
+          )
+          .toList(),
+      onChanged: onChanged,
+    );
+  }
+
+  Widget _buildSectionTitle(BuildContext context, String title) {
+    return Text(
+      title,
+      style: Theme.of(
+        context,
+      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+    );
+  }
+}
