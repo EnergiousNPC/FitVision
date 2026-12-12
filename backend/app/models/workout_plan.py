@@ -22,7 +22,7 @@ class WorkoutPlan(db.Model):
     goal = db.Column(db.String(50), nullable=True)           # mirrors profile goal
     experience_level = db.Column(db.String(20), nullable=True)
     days_per_week = db.Column(db.Integer, nullable=True)
-    # The AI explanation of the plan (populated by ai_explainer stub).
+    # Plain-language explanation generated from the workout plan data.
     ai_explanation = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 

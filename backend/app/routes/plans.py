@@ -8,7 +8,7 @@ DELETE /api/plans/<id>     — delete a plan
 
 The engine (services/workout_engine.py) builds the plan structure.
 The validator (services/validator.py) checks safety rules.
-The AI explainer (services/ai_explainer.py) adds a text explanation.
+The plan explainer (services/plan_explainer.py) describes the generated plan.
 """
 
 from flask import Blueprint, request
@@ -19,7 +19,7 @@ from ..models.fitness_profile import FitnessProfile
 from ..models.equipment import UserEquipment
 from ..services.workout_engine import generate_plan
 from ..services.validator import validate_plan
-from ..services.ai_explainer import explain_plan
+from ..services.plan_explainer import explain_plan
 from ..utils.responses import success, error
 
 plans_bp = Blueprint("plans", __name__)
@@ -31,10 +31,10 @@ def generate():
     """
     Generate a personalised workout plan using the rules-based engine.
 
-    The engine reads the user's profile (goal, experience, days/week)
+    The engine reads the user's profile (goal, experience, days/week, session duration)
     and available equipment, then selects exercises and builds sessions.
     The validator checks volume limits, rest days, and equipment availability.
-    The AI explainer adds a plain-English description (stub for now).
+    The plan explainer adds a plain-English description using the plan data.
 
     Returns the full plan with nested sessions and exercises.
     """
@@ -60,6 +60,7 @@ def generate():
             experience=profile.experience_level,
             days_per_week=profile.days_per_week or 3,
             equipment_ids=equipment_ids,
+            session_duration_minutes=profile.session_duration_minutes or 45,
         )
         plan_data = validate_plan(plan_data, equipment_ids=equipment_ids)
         explanation = explain_plan(plan_data)

@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
 import 'auth_widgets.dart';
+import '../home/home_screen.dart';
+import '../../services/api_service.dart';
 
 class RegistrationScreen extends StatefulWidget {
-  const RegistrationScreen({super.key});
+  RegistrationScreen({super.key, ApiService? api}) : api = api ?? ApiService();
+
+  final ApiService api;
 
   @override
   State<RegistrationScreen> createState() => _RegistrationScreenState();
@@ -17,6 +21,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _confirmPasswordController = TextEditingController();
   bool _isPasswordVisible = false;
   bool _isConfirmPasswordVisible = false;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -27,8 +32,44 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     super.dispose();
   }
 
-  void _validateForm() {
-    _formKey.currentState!.validate();
+  Future<void> _register() async {
+    if (!_formKey.currentState!.validate() || _isSubmitting) {
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      final session = await widget.api.register(
+        username: _nameController.text.trim(),
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (context) => HomeScreen(
+            api: widget.api,
+            token: session.token,
+            username: session.username,
+          ),
+        ),
+        (route) => false,
+      );
+    } on ApiException catch (error) {
+      _showError(error.message);
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   String? _validateName(String? value) {
@@ -117,8 +158,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               ),
               const SizedBox(height: 24),
               FilledButton(
-                onPressed: _validateForm,
-                child: const Text('Create account'),
+                onPressed: _isSubmitting ? null : _register,
+                child: _isSubmitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Create account'),
               ),
             ],
           ),
@@ -140,7 +187,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Authentication will be connected in a future step.',
+          'Your account will be created on the FitVision server.',
           textAlign: TextAlign.center,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),

@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import 'auth_widgets.dart';
 import 'registration_screen.dart';
 import '../home/home_screen.dart';
+import '../../services/api_service.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  LoginScreen({super.key, ApiService? api}) : api = api ?? ApiService();
+
+  final ApiService api;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -16,6 +19,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -24,17 +28,49 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _validateForm() {
-    if (_formKey.currentState!.validate()) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (context) => const HomeScreen()),
-      );
+  Future<void> _signIn() async {
+    if (!_formKey.currentState!.validate() || _isSubmitting) {
+      return;
     }
+
+    setState(() => _isSubmitting = true);
+    try {
+      final session = await widget.api.login(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (context) => HomeScreen(
+            api: widget.api,
+            token: session.token,
+            username: session.username,
+          ),
+        ),
+      );
+    } on ApiException catch (error) {
+      _showError(error.message);
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _openRegistration() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (context) => const RegistrationScreen()),
+      MaterialPageRoute<void>(
+        builder: (context) => RegistrationScreen(api: widget.api),
+      ),
     );
   }
 
@@ -80,8 +116,14 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 28),
               FilledButton(
-                onPressed: _validateForm,
-                child: const Text('Sign in'),
+                onPressed: _isSubmitting ? null : _signIn,
+                child: _isSubmitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Sign in'),
               ),
             ],
           ),
@@ -100,7 +142,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Authentication will be connected in a future step.',
+          'Sign in with your FitVision account.',
           textAlign: TextAlign.center,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
