@@ -32,6 +32,7 @@ class TestGetProfile:
         data = resp.get_json()["data"]
         assert "goal" in data
         assert "equipment" in data
+        assert data["session_duration_minutes"] == 45
 
     def test_get_profile_unauthenticated(self, client):
         """No token → 401."""
@@ -51,12 +52,55 @@ class TestUpdateProfile:
             "days_per_week": 4,
             "height_cm": 175.0,
             "weight_kg": 75.0,
+            "session_duration_minutes": 60,
         })
         assert resp.status_code == 200
         data = resp.get_json()["data"]
         assert data["goal"] == "build_muscle"
         assert data["experience_level"] == "intermediate"
         assert data["days_per_week"] == 4
+        assert data["session_duration_minutes"] == 60
+
+    def test_update_profile_accepts_valid_session_durations(self, client):
+        """Each supported session duration can be saved."""
+        register_user(client)
+        token = login_user(client)
+
+        for duration in (15, 30, 45, 60, 90):
+            resp = client.put(
+                "/api/profile",
+                headers=auth_header(token),
+                json={"session_duration_minutes": duration},
+            )
+            assert resp.status_code == 200
+            assert resp.get_json()["data"]["session_duration_minutes"] == duration
+
+    def test_update_profile_rejects_invalid_session_duration(self, client):
+        """Unsupported session durations return a clear validation error."""
+        register_user(client)
+        token = login_user(client)
+        resp = client.put(
+            "/api/profile",
+            headers=auth_header(token),
+            json={"session_duration_minutes": 20},
+        )
+
+        assert resp.status_code == 400
+        assert "session_duration_minutes" in resp.get_json()["error"]
+        assert "15, 30, 45, 60, 90" in resp.get_json()["error"]
+
+    def test_update_profile_rejects_non_integer_session_duration(self, client):
+        """Session duration must be an integer option, not a string or boolean."""
+        register_user(client)
+        token = login_user(client)
+
+        for duration in ("45", True, None):
+            resp = client.put(
+                "/api/profile",
+                headers=auth_header(token),
+                json={"session_duration_minutes": duration},
+            )
+            assert resp.status_code == 400
 
     def test_update_profile_invalid_goal(self, client):
         """An unrecognised goal string returns 400."""

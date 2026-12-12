@@ -1,10 +1,32 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fitvision/main.dart';
 import 'package:fitvision/screens/home/home_screen.dart';
 import 'package:fitvision/screens/profile/fitness_profile_screen.dart';
+import 'package:fitvision/services/api_service.dart';
+
+http.Response _successResponse(Object? data, {int statusCode = 200}) {
+  return http.Response(
+    jsonEncode({'success': true, 'data': data}),
+    statusCode,
+    headers: {'content-type': 'application/json'},
+  );
+}
+
+ApiService _apiWith(
+  Future<http.Response> Function(http.Request request) handler,
+) {
+  return ApiService(
+    client: MockClient(handler),
+    baseUrl: 'http://localhost/api',
+  );
+}
 
 void main() {
   setUp(() {
@@ -14,7 +36,7 @@ void main() {
   testWidgets('login screen is the app entry point', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp());
 
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('Email'), findsOneWidget);
@@ -26,7 +48,7 @@ void main() {
   ) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp());
 
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
@@ -38,7 +60,7 @@ void main() {
   testWidgets('login form validates required fields', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp());
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
 
@@ -49,7 +71,19 @@ void main() {
   testWidgets('valid login opens the home dashboard', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MyApp());
+    final api = _apiWith((request) async {
+      if (request.url.path == '/api/auth/login') {
+        return _successResponse({
+          'user': {'username': 'Alex'},
+          'access_token': 'test-token',
+        });
+      }
+      if (request.url.path == '/api/plans') {
+        return _successResponse([]);
+      }
+      return _successResponse(null, statusCode: 404);
+    });
+    await tester.pumpWidget(MyApp(api: api));
     await tester.enterText(
       find.byType(TextFormField).at(0),
       'alex@example.com',
@@ -155,6 +189,20 @@ void main() {
     tester.view.resetDevicePixelRatio();
   });
 
+  testWidgets('fitness profile only offers supported equipment', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: FitnessProfileScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(FilterChip, 'Gym Machines'), findsNothing);
+    expect(find.widgetWithText(FilterChip, 'Dumbbells'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Barbell'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Resistance Bands'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Pull-up Bar'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'No Equipment'), findsOneWidget);
+  });
+
   testWidgets('fitness profile saves valid local form values', (
     WidgetTester tester,
   ) async {
@@ -169,6 +217,60 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Fitness profile saved on this device.'), findsOneWidget);
+  });
+
+  testWidgets('fitness profile syncs saved values and equipment IDs', (
+    WidgetTester tester,
+  ) async {
+    Map<String, dynamic>? syncedProfile;
+    var syncedEquipmentIds = <int>[];
+    final api = _apiWith((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/api/exercises/equipment') {
+        return _successResponse([
+          {'id': 4, 'name': 'Dumbbell'},
+        ]);
+      }
+      if (request.method == 'PUT' &&
+          request.url.path == '/api/profile/equipment') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        syncedEquipmentIds = List<int>.from(body['equipment_ids'] as List);
+        return _successResponse([]);
+      }
+      if (request.method == 'PUT' && request.url.path == '/api/profile') {
+        syncedProfile = jsonDecode(request.body) as Map<String, dynamic>;
+        return _successResponse(syncedProfile);
+      }
+      return _successResponse(null, statusCode: 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FitnessProfileScreen(api: api, token: 'test-token'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), '175');
+    await tester.enterText(fields.at(1), '72');
+    await tester.tap(find.widgetWithText(FilterChip, 'Dumbbells'));
+    await tester.ensureVisible(find.text('Save profile'));
+    await tester.tap(find.text('Save profile'));
+    await tester.pumpAndSettle();
+
+    expect(syncedEquipmentIds, [4]);
+    expect(syncedProfile, {
+      'height_cm': 175.0,
+      'weight_kg': 72.0,
+      'goal': 'build_muscle',
+      'experience_level': 'beginner',
+      'days_per_week': 3,
+      'session_duration_minutes': 45,
+    });
+    expect(
+      find.text('Fitness profile saved and synced to your account.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('saved profile values remain when returning from another tab', (
@@ -258,7 +360,7 @@ void main() {
   testWidgets('login password can be shown and hidden', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp());
 
     final passwordField = find.byType(TextField).last;
     expect(tester.widget<TextField>(passwordField).obscureText, isTrue);
@@ -275,7 +377,7 @@ void main() {
   testWidgets('user can navigate to and validate registration', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp());
     await tester.ensureVisible(find.text('Create account').first);
     await tester.tap(find.text('Create account').first);
     await tester.pumpAndSettle();
@@ -296,7 +398,7 @@ void main() {
   testWidgets('registration requires matching passwords', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp());
     await tester.ensureVisible(find.text('Create account').first);
     await tester.tap(find.text('Create account').first);
     await tester.pumpAndSettle();
@@ -312,4 +414,170 @@ void main() {
 
     expect(find.text('Passwords do not match.'), findsOneWidget);
   });
+
+  testWidgets('workouts tab displays a generated weekly plan', (
+    WidgetTester tester,
+  ) async {
+    final api = _apiWith((request) async {
+      if (request.url.path == '/api/plans') {
+        return _successResponse([]);
+      }
+      if (request.url.path == '/api/plans/generate') {
+        return _successResponse({
+          'id': 12,
+          'name': 'Beginner General Fitness Plan',
+          'sessions': [
+            {
+              'day_number': 1,
+              'focus': 'Full Body',
+              'exercises': [
+                {
+                  'exercise': {'name': 'Bodyweight Squat'},
+                  'sets': 3,
+                  'reps': 12,
+                },
+              ],
+            },
+          ],
+        });
+      }
+      return _successResponse(null, statusCode: 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(api: api, token: 'test-token'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Workouts'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Generate weekly plan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Beginner General Fitness Plan'), findsOneWidget);
+    expect(find.text('Day 1 - Full Body'), findsOneWidget);
+    await tester.tap(find.text('Day 1 - Full Body'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bodyweight Squat'), findsOneWidget);
+    expect(find.text('3 sets x 12 reps'), findsOneWidget);
+  });
+
+  test('equipment syncing maps only explicit catalogue names', () async {
+    var sentEquipmentIds = <int>[];
+    final api = _apiWith((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/api/exercises/equipment') {
+        return _successResponse([
+          {'id': 4, 'name': 'Dumbbell'},
+          {'id': 9, 'name': 'Cable Machine'},
+        ]);
+      }
+      if (request.method == 'PUT' &&
+          request.url.path == '/api/profile/equipment') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        sentEquipmentIds = List<int>.from(body['equipment_ids'] as List);
+        return _successResponse([]);
+      }
+      return _successResponse({});
+    });
+
+    await api.saveFitnessProfile(
+      token: 'test-token',
+      profile: const {'goal': 'build_muscle'},
+      equipmentLabels: const ['Dumbbells', 'No Equipment'],
+    );
+
+    expect(sentEquipmentIds, [4]);
+  });
+
+  test('Gym Machines is not guessed to mean Cable Machine', () async {
+    var updateRequests = 0;
+    final api = _apiWith((request) async {
+      if (request.url.path == '/api/exercises/equipment') {
+        return _successResponse([
+          {'id': 9, 'name': 'Cable Machine'},
+        ]);
+      }
+      updateRequests++;
+      return _successResponse({});
+    });
+
+    await expectLater(
+      api.saveFitnessProfile(
+        token: 'test-token',
+        profile: const {'goal': 'maintain'},
+        equipmentLabels: const ['Gym Machines'],
+      ),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.message,
+          'message',
+          contains('Gym Machines'),
+        ),
+      ),
+    );
+
+    expect(updateRequests, 0);
+  });
+
+  testWidgets(
+    'profile screen reports a partial sync when profile request fails',
+    (WidgetTester tester) async {
+      final requestPaths = <String>[];
+      final api = _apiWith((request) async {
+        requestPaths.add(request.url.path);
+        if (request.method == 'GET' &&
+            request.url.path == '/api/exercises/equipment') {
+          return _successResponse([
+            {'id': 4, 'name': 'Dumbbell'},
+          ]);
+        }
+        if (request.method == 'PUT' &&
+            request.url.path == '/api/profile/equipment') {
+          return _successResponse([]);
+        }
+        if (request.method == 'PUT' && request.url.path == '/api/profile') {
+          return http.Response(
+            jsonEncode({'success': false, 'error': 'Profile update failed.'}),
+            400,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return _successResponse(null, statusCode: 404);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FitnessProfileScreen(api: api, token: 'test-token'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), '175');
+      await tester.enterText(fields.at(1), '72');
+      await tester.tap(find.widgetWithText(FilterChip, 'Dumbbells'));
+      await tester.ensureVisible(find.text('Save profile'));
+      await tester.tap(find.text('Save profile'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Equipment was saved to your account'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('partially synchronized'), findsOneWidget);
+      expect(find.textContaining('Profile update failed.'), findsOneWidget);
+
+      expect(requestPaths, [
+        '/api/exercises/equipment',
+        '/api/profile/equipment',
+        '/api/profile',
+      ]);
+    },
+  );
 }

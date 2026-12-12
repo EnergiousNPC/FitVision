@@ -1,10 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../profile/fitness_profile_screen.dart';
 import '../../utils/app_colors.dart';
+import '../../services/api_service.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.api, this.token, this.username});
+
+  final ApiService? api;
+  final String? token;
+  final String? username;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -13,6 +20,17 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _weeklyActivityKey = GlobalKey();
   int _selectedDestination = 0;
+  Map<String, dynamic>? _workoutPlan;
+  String? _planError;
+  bool _isPlanLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.api != null && widget.token != null) {
+      unawaited(_loadLatestPlan());
+    }
+  }
 
   static const _destinations = [
     NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
@@ -43,9 +61,79 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openProfile() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) => const FitnessProfileScreen(),
+        builder: (context) =>
+            FitnessProfileScreen(api: widget.api, token: widget.token),
       ),
     );
+  }
+
+  Future<void> _loadLatestPlan() async {
+    final api = widget.api;
+    final token = widget.token;
+    if (api == null || token == null) {
+      return;
+    }
+
+    setState(() {
+      _isPlanLoading = true;
+      _planError = null;
+    });
+    try {
+      final plans = await api.getPlans(token);
+      if (plans.isEmpty) {
+        if (mounted) {
+          setState(() => _workoutPlan = null);
+        }
+        return;
+      }
+
+      final planId = plans.first['id'];
+      if (planId is! int) {
+        throw const ApiException('The saved workout plan has an invalid ID.');
+      }
+      final plan = await api.getPlan(token, planId);
+      if (mounted) {
+        setState(() => _workoutPlan = plan);
+      }
+    } on ApiException catch (error) {
+      if (mounted) {
+        setState(() => _planError = error.message);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isPlanLoading = false);
+      }
+    }
+  }
+
+  Future<void> _generateWorkoutPlan() async {
+    final api = widget.api;
+    final token = widget.token;
+    if (api == null || token == null) {
+      return;
+    }
+
+    setState(() {
+      _isPlanLoading = true;
+      _planError = null;
+    });
+    try {
+      final plan = await api.generatePlan(token);
+      if (mounted) {
+        setState(() {
+          _workoutPlan = plan;
+          _selectedDestination = 1;
+        });
+      }
+    } on ApiException catch (error) {
+      if (mounted) {
+        setState(() => _planError = error.message);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isPlanLoading = false);
+      }
+    }
   }
 
   void _openProgress() {
@@ -137,11 +225,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildWelcome(BuildContext context) {
     final theme = Theme.of(context);
+    final displayName = widget.username ?? 'Alex';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Good to see you, Alex',
+          'Good to see you, $displayName',
           style: theme.textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -354,6 +443,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildComingSoon(BuildContext context) {
+    if (_selectedDestination == 1) {
+      return _buildWorkoutPlans(context);
+    }
+
     final destination = _destinations[_selectedDestination];
     final descriptions = {
       1: 'Your workout plan will appear here.',
@@ -386,6 +479,149 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildWorkoutPlans(BuildContext context) {
+    final theme = Theme.of(context);
+    final authenticated = widget.api != null && widget.token != null;
+    final sessions = _workoutPlan?['sessions'];
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Weekly workout plan',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Plans are generated from your fitness profile using '
+                  'transparent workout rules.',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 18),
+                if (authenticated)
+                  FilledButton.icon(
+                    onPressed: _isPlanLoading ? null : _generateWorkoutPlan,
+                    icon: _isPlanLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.auto_awesome_outlined),
+                    label: Text(
+                      _isPlanLoading
+                          ? 'Loading plan...'
+                          : _workoutPlan == null
+                          ? 'Generate weekly plan'
+                          : 'Generate a new plan',
+                    ),
+                  )
+                else
+                  const Text(
+                    'Sign in to generate and save a weekly workout plan.',
+                  ),
+                if (_planError != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _planError!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ],
+                if (_workoutPlan != null) ...[
+                  const SizedBox(height: 20),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            _workoutPlan!['name'] as String? ??
+                                'Personal workout plan',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (_workoutPlan!['ai_explanation'] is String)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                _workoutPlan!['ai_explanation'] as String,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (sessions is List)
+                    for (final session in sessions)
+                      if (session is Map<String, dynamic>)
+                        _buildWorkoutSession(context, session),
+                ] else if (!_isPlanLoading && _planError == null) ...[
+                  const SizedBox(height: 20),
+                  const Text(
+                    'No saved weekly plan yet. Generate one from your profile.',
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWorkoutSession(
+    BuildContext context,
+    Map<String, dynamic> session,
+  ) {
+    final exercises = session['exercises'];
+    final dayNumber = session['day_number'];
+    final focus = session['focus'] as String? ?? 'Workout';
+
+    return Card(
+      child: ExpansionTile(
+        title: Text('Day $dayNumber - $focus'),
+        children: [
+          if (exercises is List)
+            for (final item in exercises)
+              if (item is Map<String, dynamic>)
+                _buildWorkoutExercise(context, item),
+          if (exercises is! List || exercises.isEmpty)
+            const ListTile(
+              title: Text('No matching exercises in the catalogue.'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWorkoutExercise(
+    BuildContext context,
+    Map<String, dynamic> item,
+  ) {
+    final exercise = item['exercise'];
+    final name = exercise is Map<String, dynamic>
+        ? exercise['name'] as String? ?? 'Exercise'
+        : 'Exercise';
+    final sets = item['sets'];
+    final reps = item['reps'];
+
+    return ListTile(
+      title: Text(name),
+      subtitle: Text('$sets sets x $reps reps'),
     );
   }
 }

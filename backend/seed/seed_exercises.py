@@ -286,6 +286,151 @@ EXERCISES = [
         "description": "Low-impact cardiovascular exercise on a treadmill.",
         "instructions": "1. Set speed 4–8 km/h for walk, 8–12 km/h for jog.\n2. Maintain upright posture.\n3. Swing arms naturally.",
     },
+    # ── ADVANCED ──
+    {
+        "name": "Archer Push-Up",
+        "muscle_group": "chest",
+        "difficulty": "advanced",
+        "equipment": None,
+        "description": "Unilateral-biased push-up that loads one side more heavily.",
+        "instructions": "1. Start in a wide push-up position.\n2. Bend one elbow while keeping the opposite arm straight.\n3. Push back to the center and alternate sides.",
+    },
+    {
+        "name": "Barbell Floor Press",
+        "muscle_group": "chest",
+        "difficulty": "advanced",
+        "equipment": "Barbell",
+        "description": "Heavy chest press from the floor with a barbell and no bench.",
+        "instructions": "1. Lie under a securely racked barbell and grip it just wider than shoulder-width.\n2. Unrack the bar, lower it under control until the upper arms touch the floor.\n3. Press the bar up and return it to the rack safely.",
+    },
+    {
+        "name": "Full Bridge Hold",
+        "muscle_group": "back",
+        "difficulty": "advanced",
+        "equipment": None,
+        "description": "Advanced bodyweight back-extension hold that also challenges shoulder mobility.",
+        "instructions": "1. Lie on your back with knees bent and hands beside your ears.\n2. Press through hands and feet to lift into a bridge only through a comfortable range.\n3. Hold with steady breathing, then lower slowly without forcing the position.",
+    },
+    {
+        "name": "Pendlay Row",
+        "muscle_group": "back",
+        "difficulty": "advanced",
+        "equipment": "Barbell",
+        "description": "Strict barbell row from the floor that trains powerful upper-back pulling.",
+        "instructions": "1. Stand over the bar and hinge until your torso is nearly parallel to the floor.\n2. Brace your trunk and row the bar toward your lower chest.\n3. Lower the bar to the floor under control before the next repetition.",
+    },
+    {
+        "name": "Strict Chest-to-Bar Pull-Up",
+        "muscle_group": "back",
+        "difficulty": "advanced",
+        "equipment": "Pull-up Bar",
+        "description": "Strict pull-up variation requiring a higher pull and controlled descent.",
+        "instructions": "1. Hang from the bar with an overhand grip and engage your shoulders.\n2. Pull smoothly until your upper chest reaches the bar.\n3. Lower to a controlled full hang before repeating.",
+    },
+    {
+        "name": "Pistol Squat",
+        "muscle_group": "legs",
+        "difficulty": "advanced",
+        "equipment": None,
+        "description": "Single-leg squat requiring strength, balance, and controlled depth.",
+        "instructions": "1. Stand on one foot and extend the other leg in front of you.\n2. Bend the standing knee and lower as far as you can while keeping balance.\n3. Press through the standing foot to return upright, then switch legs.",
+    },
+    {
+        "name": "Barbell Front Squat",
+        "muscle_group": "legs",
+        "difficulty": "advanced",
+        "equipment": "Barbell",
+        "description": "Loaded squat variation that challenges the legs and upright trunk control.",
+        "instructions": "1. Set the bar securely across the front of your shoulders and brace your trunk.\n2. Sit between your hips while keeping your heels grounded and torso upright.\n3. Drive through your feet to stand, then re-rack the bar safely.",
+    },
+    {
+        "name": "Single-Leg Kettlebell Romanian Deadlift",
+        "muscle_group": "legs",
+        "difficulty": "advanced",
+        "equipment": "Kettlebell",
+        "description": "Unilateral hip hinge that challenges hamstring strength and balance.",
+        "instructions": "1. Hold a kettlebell in one hand and balance on the opposite foot.\n2. Hinge at the hip as the free leg reaches back, keeping your back neutral.\n3. Drive the standing foot into the floor to return upright, then switch sides.",
+    },
+    {
+        "name": "Wall Handstand Push-Up",
+        "muscle_group": "shoulders",
+        "difficulty": "advanced",
+        "equipment": None,
+        "description": "Inverted bodyweight press using a wall for balance and shoulder strength.",
+        "instructions": "1. Place your hands shoulder-width apart and walk your feet up the wall into a stable handstand.\n2. Bend your elbows to lower your head toward the floor with control.\n3. Press back to straight arms and carefully return your feet to the floor.",
+    },
+    {
+        "name": "Barbell Push Press",
+        "muscle_group": "shoulders",
+        "difficulty": "advanced",
+        "equipment": "Barbell",
+        "description": "Explosive overhead barbell press using a short, controlled leg drive.",
+        "instructions": "1. Hold the bar at shoulder height with feet about hip-width apart.\n2. Dip a few inches, then drive through your legs and press the bar overhead.\n3. Lower the bar to your shoulders under control before the next repetition.",
+    },
+    {
+        "name": "One-Arm Push-Up",
+        "muscle_group": "arms",
+        "difficulty": "advanced",
+        "equipment": None,
+        "description": "High-strength unilateral push-up that heavily challenges the working arm and trunk.",
+        "instructions": "1. Set up in a stable, wide-foot plank and place one hand beneath your chest.\n2. Keep your body braced as you lower toward the working hand.\n3. Press back to the start without letting your hips rotate, then switch arms.",
+    },
+    {
+        "name": "Cable Triceps Pushdown",
+        "muscle_group": "arms",
+        "difficulty": "advanced",
+        "equipment": "Cable Machine",
+        "description": "Cable isolation exercise for the triceps with a controlled return.",
+        "instructions": "1. Attach a straight handle to a high cable and hold it with elbows close to your sides.\n2. Extend your elbows to press the handle toward your thighs.\n3. Return the handle slowly until your forearms are near parallel with the floor.",
+    },
+    {
+        "name": "Barbell Floor Skull Crusher",
+        "muscle_group": "arms",
+        "difficulty": "advanced",
+        "equipment": "Barbell",
+        "description": "Lying barbell triceps extension performed from the floor.",
+        "instructions": "1. Lie on the floor and hold a securely positioned barbell above your chest.\n2. Keep your upper arms steady and bend your elbows to lower the bar toward your forehead.\n3. Extend your elbows to raise the bar, then set it down safely.",
+    },
+    {
+        "name": "Hollow-Body Rock",
+        "muscle_group": "core",
+        "difficulty": "advanced",
+        "equipment": None,
+        "description": "Dynamic core hold that maintains a braced hollow position while rocking.",
+        "instructions": "1. Lie on your back and brace your abdomen as you lift your shoulders and legs.\n2. Keep your lower back gently pressed toward the floor and arms beside your ears.\n3. Rock in a small controlled arc without losing the hollow body shape.",
+    },
+    {
+        "name": "L-Sit Hold",
+        "muscle_group": "core",
+        "difficulty": "advanced",
+        "equipment": None,
+        "description": "Static bodyweight hold requiring strong core compression and straight-leg control.",
+        "instructions": "1. Sit on the floor with your hands beside your hips and fingers pointing forward.\n2. Press through your hands to lift your hips and straighten both legs in front of you.\n3. Hold the L shape with controlled breathing, then lower gently.",
+    },
+    {
+        "name": "Hanging Leg Raise",
+        "muscle_group": "core",
+        "difficulty": "advanced",
+        "equipment": "Pull-up Bar",
+        "description": "Strict hanging core exercise that raises straight legs without swinging.",
+        "instructions": "1. Hang from a pull-up bar with shoulders engaged and legs together.\n2. Brace your core and raise your straight legs as high as you can without swinging.\n3. Lower slowly back to a controlled hang.",
+    },
+    {
+        "name": "Kettlebell Turkish Get-Up",
+        "muscle_group": "core",
+        "difficulty": "advanced",
+        "equipment": "Kettlebell",
+        "description": "Multi-step floor-to-standing movement requiring core stability and controlled overhead positioning.",
+        "instructions": "1. Lie on your back holding a light kettlebell above one shoulder with that arm extended.\n2. Move through a controlled sequence of rolling to your elbow, rising to your hand, and sweeping your leg into a half-kneel.\n3. Stand while keeping the kettlebell steady overhead, then reverse each step and switch sides.",
+    },
+    {
+        "name": "Burpee Broad Jump",
+        "muscle_group": "cardio",
+        "difficulty": "advanced",
+        "equipment": None,
+        "description": "High-intensity bodyweight conditioning movement combining a burpee and a forward jump.",
+        "instructions": "1. Squat down, place your hands on the floor, and step or jump back to a plank.\n2. Return your feet beneath you and stand into a controlled broad jump.\n3. Land softly, regain balance, and repeat.",
+    },
 ]
 
 
@@ -313,11 +458,12 @@ def seed():
             if Exercise.query.filter_by(name=ex_data["name"]).first():
                 continue  # already seeded
 
-            eq_name = ex_data.pop("equipment")
+            exercise_data = ex_data.copy()
+            eq_name = exercise_data.pop("equipment")
             eq_instance = eq_map.get(eq_name) if eq_name else None
             exercise = Exercise(
                 equipment_id=eq_instance.id if eq_instance else None,
-                **ex_data,
+                **exercise_data,
             )
             db.session.add(exercise)
             print(f"  [+] Exercise: {exercise.name}")

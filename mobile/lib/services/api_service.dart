@@ -1,0 +1,247 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+class ApiException implements Exception {
+  const ApiException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class AuthSession {
+  const AuthSession({required this.token, required this.username});
+
+  final String token;
+  final String username;
+}
+
+class ApiService {
+  ApiService({http.Client? client, String? baseUrl})
+    : _client = client ?? http.Client(),
+      _baseUrl =
+          baseUrl ??
+          const String.fromEnvironment(
+            'FITVISION_API_URL',
+            defaultValue: 'http://10.0.2.2:5000/api',
+          );
+
+  final http.Client _client;
+  final String _baseUrl;
+
+  Future<AuthSession> login({
+    required String email,
+    required String password,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/auth/login',
+      body: {'email': email, 'password': password},
+    );
+    return _authSession(data);
+  }
+
+  Future<AuthSession> register({
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/auth/register',
+      body: {'username': username, 'email': email, 'password': password},
+    );
+    return _authSession(data);
+  }
+
+  Future<void> saveFitnessProfile({
+    required String token,
+    required Map<String, Object?> profile,
+    required List<String> equipmentLabels,
+  }) async {
+    final equipment = await _request(
+      'GET',
+      '/exercises/equipment',
+      token: token,
+    );
+    if (equipment is! List) {
+      throw const ApiException('The equipment catalogue response was invalid.');
+    }
+
+    final idsByName = <String, int>{};
+    for (final item in equipment) {
+      if (item is! Map<String, dynamic> ||
+          item['name'] is! String ||
+          item['id'] is! int) {
+        throw const ApiException(
+          'The equipment catalogue response was invalid.',
+        );
+      }
+      idsByName[item['name'] as String] = item['id'] as int;
+    }
+
+    const equipmentNames = {
+      'Dumbbells': 'Dumbbell',
+      'Barbell': 'Barbell',
+      'Resistance Bands': 'Resistance Band',
+      'Pull-up Bar': 'Pull-up Bar',
+    };
+    final equipmentIds = <int>[];
+    for (final label in equipmentLabels) {
+      if (label == 'No Equipment') {
+        continue;
+      }
+
+      final catalogueName = equipmentNames[label];
+      final equipmentId = catalogueName == null
+          ? null
+          : idsByName[catalogueName];
+      if (equipmentId == null) {
+        throw ApiException(
+          '"$label" is not currently supported by the backend equipment '
+          'catalogue. Choose a listed equipment type to sync this profile.',
+        );
+      }
+      equipmentIds.add(equipmentId);
+    }
+
+    await _request(
+      'PUT',
+      '/profile/equipment',
+      token: token,
+      body: {'equipment_ids': equipmentIds},
+    );
+    try {
+      await _request('PUT', '/profile', token: token, body: profile);
+    } on ApiException catch (error) {
+      throw ApiException(
+        'Equipment was saved to your account, but profile details could not '
+        'be confirmed. Your profile may be partially synchronized. '
+        '${error.message}',
+      );
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getPlans(String token) async {
+    final data = await _request('GET', '/plans', token: token);
+    if (data is! List) {
+      throw const ApiException('The workout plan list response was invalid.');
+    }
+    final plans = <Map<String, dynamic>>[];
+    for (final item in data) {
+      if (item is! Map<String, dynamic>) {
+        throw const ApiException('The workout plan list response was invalid.');
+      }
+      plans.add(item);
+    }
+    return plans;
+  }
+
+  Future<Map<String, dynamic>> getPlan(String token, int planId) async {
+    final data = await _request('GET', '/plans/$planId', token: token);
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('The workout plan response was invalid.');
+    }
+    return data;
+  }
+
+  Future<Map<String, dynamic>> generatePlan(String token) async {
+    final data = await _request(
+      'POST',
+      '/plans/generate',
+      token: token,
+      body: const {},
+    );
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException(
+        'The generated workout plan response was invalid.',
+      );
+    }
+    return data;
+  }
+
+  AuthSession _authSession(Object? data) {
+    if (data is! Map<String, dynamic> ||
+        data['access_token'] is! String ||
+        data['user'] is! Map<String, dynamic>) {
+      throw const ApiException('The authentication response was invalid.');
+    }
+    final user = data['user'] as Map<String, dynamic>;
+    final username = user['username'];
+    return AuthSession(
+      token: data['access_token'] as String,
+      username: username is String && username.isNotEmpty ? username : 'there',
+    );
+  }
+
+  Future<Object?> _request(
+    String method,
+    String path, {
+    String? token,
+    Map<String, Object?>? body,
+  }) async {
+    late final Uri uri;
+    try {
+      uri = Uri.parse('${_baseUrl.replaceFirst(RegExp(r'/$'), '')}$path');
+    } on FormatException {
+      throw const ApiException(
+        'The FitVision API address is invalid. Check FITVISION_API_URL.',
+      );
+    }
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    if (token != null) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+
+    late final http.Response response;
+    try {
+      switch (method) {
+        case 'GET':
+          response = await _client.get(uri, headers: headers);
+          break;
+        case 'POST':
+          response = await _client.post(
+            uri,
+            headers: headers,
+            body: jsonEncode(body ?? const {}),
+          );
+          break;
+        case 'PUT':
+          response = await _client.put(
+            uri,
+            headers: headers,
+            body: jsonEncode(body ?? const {}),
+          );
+          break;
+        default:
+          throw ApiException('Unsupported API request method: $method.');
+      }
+    } on http.ClientException {
+      throw const ApiException(
+        'Could not connect to FitVision. Check the API address and that the '
+        'Flask server is running.',
+      );
+    }
+
+    late final Object? decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } on FormatException {
+      throw const ApiException('The server returned invalid JSON.');
+    }
+    if (decoded is! Map<String, dynamic>) {
+      throw const ApiException('The server returned an invalid response.');
+    }
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        decoded['success'] != true) {
+      final message = decoded['error'];
+      throw ApiException(
+        message is String ? message : 'The server request failed.',
+      );
+    }
+    return decoded['data'];
+  }
+}

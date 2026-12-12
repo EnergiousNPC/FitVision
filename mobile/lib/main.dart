@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 
 import 'screens/auth/login_screen.dart';
+import 'services/api_service.dart';
 import 'utils/app_theme.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(MyApp());
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  MyApp({super.key, ApiService? api}) : api = api ?? ApiService();
+
+  final ApiService api;
 
   @override
   Widget build(BuildContext context) {
@@ -17,7 +20,7 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.system,
-      home: const LoginScreen(),
+      home: LoginScreen(api: api),
     );
   }
 }

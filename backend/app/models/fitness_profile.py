@@ -35,6 +35,7 @@ class FitnessProfile(db.Model):
 
     # ── Schedule ──────────────────────────────────────────────────────────
     days_per_week = db.Column(db.Integer, nullable=True, default=3)  # 1–7
+    session_duration_minutes = db.Column(db.Integer, nullable=True, default=45)
 
     # ── Timestamps ───────────────────────────────────────────────────────
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
@@ -56,6 +57,7 @@ class FitnessProfile(db.Model):
             "goal": self.goal,
             "experience_level": self.experience_level,
             "days_per_week": self.days_per_week,
+            "session_duration_minutes": self.session_duration_minutes,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
 

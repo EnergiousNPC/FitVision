@@ -20,6 +20,7 @@ profile_bp = Blueprint("profile", __name__)
 # ── Allowed values (validated on write) ──────────────────────────────────────
 VALID_GOALS = {"lose_weight", "build_muscle", "improve_endurance", "maintain"}
 VALID_LEVELS = {"beginner", "intermediate", "advanced"}
+VALID_SESSION_DURATIONS = {15, 30, 45, 60, 90}
 
 
 @profile_bp.route("", methods=["GET"])
@@ -47,7 +48,8 @@ def update_profile():
     Update the authenticated user's fitness profile.
 
     Accepts a partial JSON body — only provided fields are updated.
-    Allowed fields: height_cm, weight_kg, goal, experience_level, days_per_week
+    Allowed fields: height_cm, weight_kg, goal, experience_level, days_per_week,
+    session_duration_minutes
     """
     user_id = int(get_jwt_identity())
     profile = FitnessProfile.query.filter_by(user_id=user_id).first()
@@ -86,6 +88,20 @@ def update_profile():
         if not (1 <= days <= 7):
             return error("days_per_week must be between 1 and 7.", 400)
         profile.days_per_week = days
+
+    if "session_duration_minutes" in data:
+        duration = data["session_duration_minutes"]
+        if (
+            not isinstance(duration, int)
+            or isinstance(duration, bool)
+            or duration not in VALID_SESSION_DURATIONS
+        ):
+            allowed = sorted(VALID_SESSION_DURATIONS)
+            return error(
+                f"session_duration_minutes must be one of {allowed}.",
+                400,
+            )
+        profile.session_duration_minutes = duration
 
     db.session.commit()
     return success(profile.to_dict())

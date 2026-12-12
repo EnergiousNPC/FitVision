@@ -119,6 +119,40 @@ class TestWorkoutEngineUnit:
             for ex in plan["sessions"][0]["exercises"]:
                 assert ex["reps"] == expected_reps
 
+    def test_shorter_session_duration_reduces_exercise_count(self, db, app):
+        """A shorter target duration limits the exercises in each session."""
+        seed_exercises(app)
+        with app.app_context():
+            short_plan = generate_plan(
+                goal="maintain",
+                experience="beginner",
+                days_per_week=1,
+                equipment_ids=[],
+                session_duration_minutes=15,
+            )
+            long_plan = generate_plan(
+                goal="maintain",
+                experience="beginner",
+                days_per_week=1,
+                equipment_ids=[],
+                session_duration_minutes=45,
+            )
+
+        assert len(short_plan["sessions"][0]["exercises"]) == 2
+        assert len(long_plan["sessions"][0]["exercises"]) == 4
+
+    def test_session_duration_must_be_supported(self, db, app):
+        """Unsupported target durations are rejected by the rules engine."""
+        with app.app_context():
+            with pytest.raises(ValueError, match="Unsupported session duration"):
+                generate_plan(
+                    goal="maintain",
+                    experience="beginner",
+                    days_per_week=1,
+                    equipment_ids=[],
+                    session_duration_minutes=20,
+                )
+
 
 class TestValidator:
 
@@ -198,3 +232,26 @@ class TestGeneratePlanEndpoint:
         data = resp.get_json()["data"]
         assert "sessions" in data
         assert len(data["sessions"]) == 3
+
+    def test_generate_plan_endpoint_uses_profile_session_duration(self, client, app):
+        """The plan route forwards the stored duration to the generator."""
+        seed_exercises(app)
+        register_user(client)
+        token = login_user(client)
+        headers = auth_header(token)
+        client.put(
+            "/api/profile",
+            headers=headers,
+            json={
+                "goal": "build_muscle",
+                "experience_level": "beginner",
+                "days_per_week": 1,
+                "session_duration_minutes": 15,
+            },
+        )
+
+        response = client.post("/api/plans/generate", headers=headers)
+
+        assert response.status_code == 201
+        exercises = response.get_json()["data"]["sessions"][0]["exercises"]
+        assert len(exercises) == 2

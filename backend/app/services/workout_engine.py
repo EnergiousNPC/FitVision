@@ -5,7 +5,7 @@ Architecture:
   - generate_plan() is the public interface called by routes/plans.py.
   - It applies a decision table (goal × experience → volume/intensity rules)
     to select appropriate exercises from the database.
-  - The LLM (ai_explainer.py) ONLY explains the plan; it CANNOT change it.
+  - The plan explainer describes the plan without changing its structured data.
 
 Rules implemented:
   1. Days per week determines session split (full-body / upper-lower / PPL).
@@ -13,6 +13,7 @@ Rules implemented:
   3. Goal adjusts rep ranges (strength: 3–6, hypertrophy: 8–12, endurance: 15+).
   4. Equipment filter: only exercises whose equipment the user owns are selected.
   5. Volume cap: max 6 exercises per session (safety).
+  6. Session duration limits exercise count, within the experience-level cap.
 """
 
 import random
@@ -32,6 +33,14 @@ GOAL_REPS = {
     "lose_weight":       {"reps": 15, "label": "Endurance / Fat Loss"},
     "improve_endurance": {"reps": 20, "label": "Endurance"},
     "maintain":          {"reps": 12, "label": "General Fitness"},
+}
+
+SESSION_DURATION_EXERCISES = {
+    15: 2,
+    30: 3,
+    45: 4,
+    60: 5,
+    90: 6,
 }
 
 # ── Session split templates ───────────────────────────────────────────────────
@@ -106,6 +115,7 @@ def generate_plan(
     experience: str,
     days_per_week: int,
     equipment_ids: List[int],
+    session_duration_minutes: int = 45,
 ) -> Dict[str, Any]:
     """
     Build a raw plan dictionary using the rules-based engine.
@@ -114,6 +124,7 @@ def generate_plan(
     :param experience:   User's experience level (see EXPERIENCE_DEFAULTS keys).
     :param days_per_week: How many training days per week (1–7).
     :param equipment_ids: List of Equipment PKs the user owns (empty = bodyweight).
+    :param session_duration_minutes: Target workout duration (15, 30, 45, 60, or 90).
     :returns: Plan dict with structure:
               {
                 "name": str,
@@ -140,6 +151,11 @@ def generate_plan(
         raise ValueError(f"Unknown experience level: {experience}")
     if goal not in GOAL_REPS:
         raise ValueError(f"Unknown goal: {goal}")
+    if session_duration_minutes not in SESSION_DURATION_EXERCISES:
+        raise ValueError(
+            f"Unsupported session duration: {session_duration_minutes}. "
+            f"Choose one of {sorted(SESSION_DURATION_EXERCISES)}."
+        )
 
     # Clamp days to the range we have templates for.
     days = max(1, min(days_per_week, 7))
@@ -147,6 +163,10 @@ def generate_plan(
     defaults = EXPERIENCE_DEFAULTS[experience]
     goal_info = GOAL_REPS[goal]
     split = SPLITS[days]
+    max_exercises = min(
+        defaults["max_exercises"],
+        SESSION_DURATION_EXERCISES[session_duration_minutes],
+    )
 
     plan_name = (
         f"{experience.capitalize()} {goal_info['label']} Plan "
@@ -159,7 +179,7 @@ def generate_plan(
             muscle_groups=muscles,
             difficulty=experience,
             equipment_ids=equipment_ids,
-            max_count=defaults["max_exercises"],
+            max_count=max_exercises,
         )
 
         # Attach volume parameters from the rules.

@@ -4,8 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../services/api_service.dart';
+
 class FitnessProfileScreen extends StatefulWidget {
-  const FitnessProfileScreen({super.key});
+  const FitnessProfileScreen({super.key, this.api, this.token});
+
+  final ApiService? api;
+  final String? token;
 
   @override
   State<FitnessProfileScreen> createState() => _FitnessProfileScreenState();
@@ -23,7 +28,6 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
     'Barbell',
     'Resistance Bands',
     'Pull-up Bar',
-    'Gym Machines',
     'No Equipment',
   ];
   static const _sessionDurations = [15, 30, 45, 60, 90];
@@ -41,6 +45,7 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
   int _workoutDays = 3;
   int _sessionDuration = 45;
   bool _isLoading = true;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -129,11 +134,12 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
   }
 
   Future<void> _saveProfile() async {
-    if (!_formKey.currentState!.validate()) {
+    if (!_formKey.currentState!.validate() || _isSaving) {
       return;
     }
 
     FocusScope.of(context).unfocus();
+    setState(() => _isSaving = true);
     final preferences = await SharedPreferences.getInstance();
     await Future.wait([
       preferences.setString(_heightKey, _heightController.text.trim()),
@@ -149,9 +155,54 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Fitness profile saved on this device.')),
-    );
+    final api = widget.api;
+    final token = widget.token;
+    try {
+      if (api != null && token != null) {
+        await api.saveFitnessProfile(
+          token: token,
+          profile: {
+            'height_cm': double.parse(_heightController.text.trim()),
+            'weight_kg': double.parse(_weightController.text.trim()),
+            'goal': switch (_fitnessGoal) {
+              'Muscle Gain' => 'build_muscle',
+              'Fat Loss' => 'lose_weight',
+              _ => 'maintain',
+            },
+            'experience_level': _experienceLevel.toLowerCase(),
+            'days_per_week': _workoutDays,
+            'session_duration_minutes': _sessionDuration,
+          },
+          equipmentLabels: _selectedEquipment.toList(),
+        );
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              api != null && token != null
+                  ? 'Fitness profile saved and synced to your account.'
+                  : 'Fitness profile saved on this device.',
+            ),
+          ),
+        );
+      }
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Saved on this device. Backend sync failed: ${error.message}',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
   }
 
   @override
@@ -268,9 +319,19 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
                           ),
                           const SizedBox(height: 32),
                           FilledButton.icon(
-                            onPressed: _saveProfile,
-                            icon: const Icon(Icons.save_outlined),
-                            label: const Text('Save profile'),
+                            onPressed: _isSaving ? null : _saveProfile,
+                            icon: _isSaving
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.save_outlined),
+                            label: Text(
+                              _isSaving ? 'Saving profile...' : 'Save profile',
+                            ),
                           ),
                         ],
                       ),
