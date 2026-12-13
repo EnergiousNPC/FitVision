@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../exercises/exercise_library_screen.dart';
 import '../../utils/app_colors.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -55,7 +56,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('FitVision'),
+        title: Text(
+          _selectedDestination == 0
+              ? 'FitVision'
+              : _destinations[_selectedDestination].label,
+        ),
         actions: [
           IconButton(
             tooltip: 'Profile',
@@ -68,6 +73,8 @@ class _HomeScreenState extends State<HomeScreen> {
         top: false,
         child: _selectedDestination == 0
             ? _buildDashboard(context)
+            : _selectedDestination == 2
+            ? const ExerciseLibraryScreen()
             : _buildComingSoon(context),
       ),
       bottomNavigationBar: NavigationBar(
@@ -344,7 +351,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final destination = _destinations[_selectedDestination];
     final descriptions = {
       1: 'Your workout plan will appear here.',
-      2: 'The exercise library is coming soon.',
       3: 'Your profile details will appear here.',
     };
 

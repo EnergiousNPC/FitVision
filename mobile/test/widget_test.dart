@@ -72,7 +72,7 @@ void main() {
     tester.view.resetDevicePixelRatio();
   });
 
-  testWidgets('dashboard bottom navigation opens the exercises placeholder', (
+  testWidgets('dashboard bottom navigation opens the exercise library', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
@@ -85,7 +85,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('The exercise library is coming soon.'), findsOneWidget);
+    expect(find.text('Exercise library'), findsOneWidget);
+    expect(find.text('Push-Up'), findsOneWidget);
   });
 
   testWidgets('login password can be shown and hidden', (
