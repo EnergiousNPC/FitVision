@@ -9,24 +9,20 @@ class AuthPageLayout extends StatelessWidget {
 
   final List<Widget> children;
 
-  // Layout & spacing constants
+  // Layout & spacing constants (safe to adjust)
   static const double _maxContentWidth = 460;
   static const double _horizontalPadding = 24;
-  static const double _verticalPadding = 28;
+  static const double _verticalPadding = 20;
 
   // Decorative background element constants (safe to adjust)
   static const double _topGlowSize = 260;
   static const double _topGlowOffsetTop = -90;
   static const double _topGlowOffsetRight = -70;
-  static const double _bottomRingSize = 180;
-  static const double _bottomRingOffsetBottom = -60;
-  static const double _bottomRingOffsetLeft = -50;
 
   @override
   Widget build(BuildContext context) {
     final isLight = Theme.of(context).brightness == Brightness.light;
-    final glowOpacity = isLight ? 0.16 : 0.12;
-    final ringOpacity = isLight ? 0.12 : 0.08;
+    final glowOpacity = isLight ? 0.14 : 0.12;
 
     return Scaffold(
       body: Stack(
@@ -46,24 +42,6 @@ class AuthPageLayout extends StatelessWidget {
                       AppColors.limeAccent.withValues(alpha: glowOpacity),
                       AppColors.limeAccent.withValues(alpha: 0),
                     ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          // Bottom-left subtle athletic ring
-          Positioned(
-            bottom: _bottomRingOffsetBottom,
-            left: _bottomRingOffsetLeft,
-            child: IgnorePointer(
-              child: Container(
-                width: _bottomRingSize,
-                height: _bottomRingSize,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.limeAccent.withValues(alpha: ringOpacity),
-                    width: 24,
                   ),
                 ),
               ),
@@ -92,7 +70,139 @@ class AuthPageLayout extends StatelessWidget {
   }
 }
 
-/// Branded header with FitVision badge, wordmark, headline, and subtitle.
+/// Custom FitVision logo featuring a stylized athletic "F" emblem.
+class FitVisionLogo extends StatelessWidget {
+  const FitVisionLogo({super.key, this.size = _defaultSize});
+
+  final double size;
+
+  static const double _defaultSize = 44;
+  static const double _borderRadius = 14;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: AppColors.limeAccent,
+        borderRadius: BorderRadius.circular(_borderRadius),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.limeAccent.withValues(alpha: 0.25),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: CustomPaint(painter: _FitVisionMarkPainter()),
+    );
+  }
+}
+
+class _FitVisionMarkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.charcoalInk
+      ..style = PaintingStyle.fill;
+
+    final w = size.width;
+    final h = size.height;
+
+    // Stylized forward-leaning athletic "F"
+    final path = Path()
+      ..moveTo(w * 0.30, h * 0.22)
+      ..lineTo(w * 0.74, h * 0.22)
+      ..lineTo(w * 0.68, h * 0.36)
+      ..lineTo(w * 0.43, h * 0.36)
+      ..lineTo(w * 0.40, h * 0.46)
+      ..lineTo(w * 0.62, h * 0.46)
+      ..lineTo(w * 0.57, h * 0.59)
+      ..lineTo(w * 0.37, h * 0.59)
+      ..lineTo(w * 0.31, h * 0.78)
+      ..lineTo(w * 0.19, h * 0.78)
+      ..close();
+
+    canvas.drawPath(path, paint);
+
+    // Dynamic accent dot
+    canvas.drawCircle(Offset(w * 0.71, h * 0.69), w * 0.065, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Top brand bar with FitVision logo and readable wordmark.
+class FitVisionBrandBar extends StatelessWidget {
+  const FitVisionBrandBar({super.key});
+
+  static const double _logoSize = 40;
+  static const double _logoWordmarkGap = 12;
+  static const double _wordmarkSize = 20;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Row(
+      children: [
+        const FitVisionLogo(size: _logoSize),
+        const SizedBox(width: _logoWordmarkGap),
+        Text(
+          'FitVision',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontSize: _wordmarkSize,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.4,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Prominent fitness illustration hero banner.
+/// Adjust [_heroHeight] or [_heroRadius] to resize the illustration container.
+class AuthHeroBanner extends StatelessWidget {
+  const AuthHeroBanner({super.key});
+
+  static const String _heroAssetPath = 'assets/images/login_hero.jpg';
+  static const double _heroHeight = 190;
+  static const double _heroRadius = 22;
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final borderColor = isLight ? AppColors.lightBorder : AppColors.darkBorder;
+
+    return Container(
+      height: _heroHeight,
+      decoration: BoxDecoration(
+        color: AppColors.darkBackground,
+        borderRadius: BorderRadius.circular(_heroRadius),
+        border: Border.all(color: borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isLight ? 0.12 : 0.35),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Image.asset(
+        _heroAssetPath,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: _heroHeight,
+      ),
+    );
+  }
+}
+
+/// Branded header with bold headline and subtitle.
 class AuthBrandHeader extends StatelessWidget {
   const AuthBrandHeader({
     super.key,
@@ -103,63 +213,24 @@ class AuthBrandHeader extends StatelessWidget {
   final String title;
   final String message;
 
-  // Header sizing & spacing constants
-  static const double _badgeSize = 58;
-  static const double _badgeRadius = 18;
-  static const double _badgeIconSize = 28;
-  static const double _afterBadgeGap = 24;
-  static const double _afterWordmarkGap = 10;
-  static const double _afterTitleGap = 8;
-  static const double _titleFontSize = 30;
-  static const double _subtitleFontSize = 15.5;
+  // Header typography & spacing constants (safe to adjust)
+  static const double _afterTitleGap = 6;
+  static const double _titleFontSize = 28;
+  static const double _subtitleFontSize = 15;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Container(
-              width: _badgeSize,
-              height: _badgeSize,
-              decoration: BoxDecoration(
-                color: AppColors.limeAccent,
-                borderRadius: BorderRadius.circular(_badgeRadius),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.limeAccent.withValues(alpha: 0.25),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.fitness_center_rounded,
-                color: AppColors.charcoalInk,
-                size: _badgeIconSize,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: _afterBadgeGap),
-        Text(
-          'FITVISION',
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: colorScheme.secondary,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 2.4,
-          ),
-        ),
-        const SizedBox(height: _afterWordmarkGap),
         Text(
           title,
           style: theme.textTheme.headlineMedium?.copyWith(
             fontSize: _titleFontSize,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.4,
             height: 1.15,
           ),
         ),
@@ -171,6 +242,41 @@ class AuthBrandHeader extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Shared elevated card container for authentication forms.
+class AuthFormCard extends StatelessWidget {
+  const AuthFormCard({super.key, required this.child});
+
+  final Widget child;
+
+  static const double _cardPadding = 20;
+  static const double _cardRadius = 22;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isLight = theme.brightness == Brightness.light;
+
+    return Container(
+      padding: const EdgeInsets.all(_cardPadding),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(_cardRadius),
+        border: Border.all(
+          color: isLight ? AppColors.lightBorder : AppColors.darkBorder,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isLight ? 0.05 : 0.25),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: child,
     );
   }
 }

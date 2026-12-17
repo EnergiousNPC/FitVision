@@ -12,12 +12,14 @@ Design decisions:
   - Email and username are validated for length and uniqueness.
 """
 
-from flask import Blueprint, request
+from flask import Blueprint, current_app, request
 from flask_jwt_extended import (
     create_access_token,
     jwt_required,
     get_jwt_identity,
 )
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token as google_id_token
 from ..extensions import db, hash_password, check_password
 from ..models.user import User
 from ..models.fitness_profile import FitnessProfile
@@ -53,7 +55,7 @@ def register():
         return error("Invalid email address.", 400)
 
     # ── Uniqueness check ──────────────────────────────────────────────────
-    if User.query.filter_by(email=email).first():
+    if User.query.filter_by(email=email, auth_provider="local").first():
         return error("Email already registered.", 409)
     if User.query.filter_by(username=username).first():
         return error("Username already taken.", 409)
@@ -62,6 +64,7 @@ def register():
     user = User(
         email=email,
         username=username,
+        auth_provider="local",
         password_hash=hash_password(password),
     )
     db.session.add(user)
@@ -91,13 +94,97 @@ def login():
     if not email or not password:
         return error("email and password are required.", 400)
 
-    user = User.query.filter_by(email=email).first()
-    if not user or not check_password(password, user.password_hash):
+    user = User.query.filter_by(email=email, auth_provider="local").first()
+    if not user or not user.password_hash or not check_password(password, user.password_hash):
         # Deliberately vague to prevent user enumeration.
         return error("Invalid email or password.", 401)
 
     token = create_access_token(identity=str(user.id))
     return success({"user": user.to_dict(), "access_token": token})
+
+
+def _unique_google_username(raw_name: str, email: str) -> str:
+    """Generate a unique 3-80 char username for a new Google account."""
+    base = (raw_name or email.split("@")[0]).strip()
+    base = "".join(ch if ch.isalnum() or ch in ("_", "-", " ") else "_" for ch in base)
+    base = base.strip()[:72]
+    if len(base) < 3:
+        base = "fituser"
+
+    candidate = base
+    suffix = 1
+    while User.query.filter_by(username=candidate).first() is not None:
+        candidate = f"{base[:72]}_{suffix}"
+        suffix += 1
+    return candidate
+
+
+@auth_bp.route("/google", methods=["POST"])
+def google_login():
+    """
+    Authenticate with a Google ID token and return a FitVision JWT.
+
+    Expected JSON body:
+      { "id_token": str }
+
+    Google accounts are identified strictly by (auth_provider="google", google_sub)
+    and are never linked to or merged with local email/password accounts.
+    """
+    data = request.get_json(silent=True) or {}
+    token_str = (data.get("id_token") or "").strip()
+    if not token_str:
+        return error("id_token is required.", 400)
+
+    client_id = current_app.config.get("GOOGLE_CLIENT_ID")
+    if not client_id:
+        return error("Google Sign-In is not configured.", 503)
+
+    try:
+        id_info = google_id_token.verify_oauth2_token(
+            token_str,
+            google_requests.Request(),
+            client_id,
+        )
+    except ValueError:
+        return error("Invalid or expired Google token.", 401)
+
+    if id_info.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+        return error("Invalid Google token issuer.", 401)
+
+    if id_info.get("email_verified") is not True:
+        return error("Google email address is not verified.", 401)
+
+    google_sub = (id_info.get("sub") or "").strip()
+    email = (id_info.get("email") or "").strip().lower()
+    if not google_sub or not email:
+        return error("Google token is missing required user claims.", 401)
+
+    user = User.query.filter_by(
+        auth_provider="google",
+        google_sub=google_sub,
+    ).first()
+
+    if not user:
+        username = _unique_google_username(id_info.get("name") or "", email)
+        user = User(
+            email=email,
+            username=username,
+            auth_provider="google",
+            google_sub=google_sub,
+            password_hash=None,
+        )
+        db.session.add(user)
+        db.session.flush()
+
+        profile = FitnessProfile(user_id=user.id)
+        db.session.add(profile)
+        db.session.commit()
+        status_code = 201
+    else:
+        status_code = 200
+
+    access_token = create_access_token(identity=str(user.id))
+    return success({"user": user.to_dict(), "access_token": access_token}, status_code)
 
 
 @auth_bp.route("/me", methods=["GET"])
