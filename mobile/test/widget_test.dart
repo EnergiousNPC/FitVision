@@ -125,7 +125,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('The exercise library is coming soon.'), findsOneWidget);
+    expect(find.text('Exercise Library'), findsOneWidget);
+    expect(find.text('Sign in to access the exercise library.'), findsOneWidget);
   });
 
   testWidgets('profile tab opens the fitness profile screen', (
@@ -466,6 +467,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bodyweight Squat'), findsOneWidget);
     expect(find.text('3 sets x 12 reps'), findsOneWidget);
+  });
+
+  test('exercise API applies filters and parses exercise records', () async {
+    http.Request? capturedRequest;
+    final api = _apiWith((request) async {
+      capturedRequest = request;
+      return _successResponse([
+        {
+          'id': 7,
+          'name': 'Push-Up',
+          'muscle_group': 'chest',
+          'difficulty': 'beginner',
+          'equipment': 'Bodyweight',
+          'equipment_id': null,
+          'instructions': 'Brace your core,Lower your chest,Push up',
+          'description': 'A bodyweight press.',
+        },
+      ]);
+    });
+
+    final exercises = await api.getExercises(
+      'test-token',
+      muscle: 'chest',
+      difficulty: 'beginner',
+      equipmentId: 0,
+    );
+
+    expect(capturedRequest?.url.queryParameters, {
+      'muscle': 'chest',
+      'difficulty': 'beginner',
+      'equipment_id': '0',
+    });
+    expect(exercises.single.name, 'Push-Up');
+    expect(exercises.single.muscleGroup, 'chest');
+    expect(exercises.single.equipment, 'Bodyweight');
   });
 
   test('equipment syncing maps only explicit catalogue names', () async {

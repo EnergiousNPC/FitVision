@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/exercise.dart';
+
 class ApiException implements Exception {
   const ApiException(this.message);
 
@@ -162,6 +164,83 @@ class ApiService {
     return data;
   }
 
+  Future<List<Exercise>> getExercises(
+    String token, {
+    String? muscle,
+    String? difficulty,
+    int? equipmentId,
+  }) async {
+    final query = <String, String>{};
+    if (muscle != null && muscle.isNotEmpty) {
+      query['muscle'] = muscle;
+    }
+    if (difficulty != null && difficulty.isNotEmpty) {
+      query['difficulty'] = difficulty;
+    }
+    if (equipmentId != null) {
+      query['equipment_id'] = '$equipmentId';
+    }
+
+    final data = await _request(
+      'GET',
+      '/exercises',
+      token: token,
+      query: query,
+    );
+    if (data is! List) {
+      throw const ApiException('The exercise list response was invalid.');
+    }
+    final exercises = <Exercise>[];
+    for (final item in data) {
+      if (item is! Map<String, dynamic>) {
+        throw const ApiException('The exercise list response was invalid.');
+      }
+      try {
+        exercises.add(Exercise.fromJson(item));
+      } on FormatException catch (error) {
+        throw ApiException(error.message);
+      }
+    }
+    return exercises;
+  }
+
+  Future<Exercise> getExercise(String token, int exerciseId) async {
+    final data = await _request(
+      'GET',
+      '/exercises/$exerciseId',
+      token: token,
+    );
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('The exercise response was invalid.');
+    }
+    try {
+      return Exercise.fromJson(data);
+    } on FormatException catch (error) {
+      throw ApiException(error.message);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getEquipment(String token) async {
+    final data = await _request(
+      'GET',
+      '/exercises/equipment',
+      token: token,
+    );
+    if (data is! List) {
+      throw const ApiException('The equipment catalogue response was invalid.');
+    }
+    final equipment = <Map<String, dynamic>>[];
+    for (final item in data) {
+      if (item is! Map<String, dynamic>) {
+        throw const ApiException(
+          'The equipment catalogue response was invalid.',
+        );
+      }
+      equipment.add(item);
+    }
+    return equipment;
+  }
+
   AuthSession _authSession(Object? data) {
     if (data is! Map<String, dynamic> ||
         data['access_token'] is! String ||
@@ -181,10 +260,15 @@ class ApiService {
     String path, {
     String? token,
     Map<String, Object?>? body,
+    Map<String, String>? query,
   }) async {
     late final Uri uri;
     try {
-      uri = Uri.parse('${_baseUrl.replaceFirst(RegExp(r'/$'), '')}$path');
+      var url = '${_baseUrl.replaceFirst(RegExp(r'/$'), '')}$path';
+      if (query != null && query.isNotEmpty) {
+        url += '?${Uri(queryParameters: query).query}';
+      }
+      uri = Uri.parse(url);
     } on FormatException {
       throw const ApiException(
         'The FitVision API address is invalid. Check FITVISION_API_URL.',

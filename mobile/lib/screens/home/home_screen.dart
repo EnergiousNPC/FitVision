@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../profile/fitness_profile_screen.dart';
+import '../exercises/exercise_library_screen.dart';
 import '../../utils/app_colors.dart';
 import '../../services/api_service.dart';
 
@@ -445,6 +446,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildComingSoon(BuildContext context) {
     if (_selectedDestination == 1) {
       return _buildWorkoutPlans(context);
+    }
+    if (_selectedDestination == 2) {
+      return ExerciseLibraryScreen(api: widget.api, token: widget.token);
     }
 
     final destination = _destinations[_selectedDestination];
