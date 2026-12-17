@@ -11,12 +11,21 @@ from ..extensions import db
 
 class User(db.Model):
     __tablename__ = "users"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "email", "auth_provider", name="uq_users_email_auth_provider"
+        ),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
-    email = db.Column(db.String(255), unique=True, nullable=False, index=True)
+    email = db.Column(db.String(255), nullable=False, index=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
-    # Store bcrypt hash, never plaintext.
-    password_hash = db.Column(db.String(255), nullable=False)
+    auth_provider = db.Column(
+        db.String(20), nullable=False, default="local", server_default="local"
+    )
+    google_sub = db.Column(db.String(255), unique=True, nullable=True)
+    # Store bcrypt hash for local accounts; nullable for OAuth-only accounts.
+    password_hash = db.Column(db.String(255), nullable=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(
         db.DateTime,

@@ -23,6 +23,7 @@ class BaseConfig:
     SQLALCHEMY_TRACK_MODIFICATIONS = False  # Avoids a deprecation warning
     MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH", 5 * 1024 * 1024))
     UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER", "uploads")
+    GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 
 
 class DevelopmentConfig(BaseConfig):
@@ -42,6 +43,7 @@ class TestingConfig(BaseConfig):
     DEBUG = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     JWT_SECRET_KEY = "test-jwt-secret"
+    GOOGLE_CLIENT_ID = "test-google-client-id.apps.googleusercontent.com"
 
 
 class ProductionConfig(BaseConfig):

@@ -2,11 +2,13 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fitvision/main.dart';
+import 'package:fitvision/screens/auth/login_screen.dart';
 import 'package:fitvision/screens/home/home_screen.dart';
 import 'package:fitvision/screens/profile/fitness_profile_screen.dart';
 import 'package:fitvision/services/api_service.dart';
@@ -38,7 +40,7 @@ void main() {
   ) async {
     await tester.pumpWidget(MyApp());
 
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('BUILD A STRONGER YOU.'), findsOneWidget);
     expect(find.text('Email'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
   });
@@ -50,8 +52,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     await tester.pumpWidget(MyApp());
 
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('BUILD A STRONGER YOU.'), findsOneWidget);
+    expect(find.text('LOG IN'), findsOneWidget);
 
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
@@ -61,7 +63,8 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(MyApp());
-    await tester.tap(find.text('Sign in'));
+    await tester.ensureVisible(find.text('LOG IN'));
+    await tester.tap(find.text('LOG IN'));
     await tester.pumpAndSettle();
 
     expect(find.text('Enter your email address.'), findsOneWidget);
@@ -89,7 +92,8 @@ void main() {
       'alex@example.com',
     );
     await tester.enterText(find.byType(TextFormField).at(1), 'password123');
-    await tester.tap(find.text('Sign in'));
+    await tester.ensureVisible(find.text('LOG IN'));
+    await tester.tap(find.text('LOG IN'));
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeScreen), findsOneWidget);
@@ -379,8 +383,8 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(MyApp());
-    await tester.ensureVisible(find.text('Create account').first);
-    await tester.tap(find.text('Create account').first);
+    await tester.ensureVisible(find.text('Sign up'));
+    await tester.tap(find.text('Sign up'));
     await tester.pumpAndSettle();
 
     expect(find.text('Full name'), findsOneWidget);
@@ -400,8 +404,8 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(MyApp());
-    await tester.ensureVisible(find.text('Create account').first);
-    await tester.tap(find.text('Create account').first);
+    await tester.ensureVisible(find.text('Sign up'));
+    await tester.tap(find.text('Sign up'));
     await tester.pumpAndSettle();
 
     final fields = find.byType(TextFormField);
@@ -616,4 +620,88 @@ void main() {
       ]);
     },
   );
+
+  testWidgets('Google Sign-In sends id_token and opens HomeScreen', (
+    WidgetTester tester,
+  ) async {
+    String? sentIdToken;
+    final api = _apiWith((request) async {
+      if (request.url.path == '/api/auth/google') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        sentIdToken = body['id_token'] as String?;
+        return _successResponse({
+          'user': {'username': 'GoogleAlex'},
+          'access_token': 'google-jwt-token',
+        });
+      }
+      if (request.url.path == '/api/plans') {
+        return _successResponse([]);
+      }
+      return _successResponse(null, statusCode: 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          api: api,
+          googleIdTokenProvider: () async => 'mock-google-id-token',
+        ),
+      ),
+    );
+
+    await tester.ensureVisible(find.text('Continue with Google'));
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pumpAndSettle();
+
+    expect(sentIdToken, 'mock-google-id-token');
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.text('Good to see you, GoogleAlex'), findsOneWidget);
+  });
+
+  testWidgets('Google Sign-In shows error when id_token is missing', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          api: _apiWith((_) async => _successResponse(null, statusCode: 404)),
+          googleIdTokenProvider: () async => null,
+        ),
+      ),
+    );
+
+    await tester.ensureVisible(find.text('Continue with Google'));
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Google Sign-In did not return an ID token.'),
+      findsOneWidget,
+    );
+    expect(find.byType(LoginScreen), findsOneWidget);
+  });
+
+  testWidgets('Google Sign-In cancellation stays on LoginScreen silently', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          api: _apiWith((_) async => _successResponse(null, statusCode: 404)),
+          googleIdTokenProvider: () async {
+            throw const GoogleSignInException(
+              code: GoogleSignInExceptionCode.canceled,
+            );
+          },
+        ),
+      ),
+    );
+
+    await tester.ensureVisible(find.text('Continue with Google'));
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+  });
 }

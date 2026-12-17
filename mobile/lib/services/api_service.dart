@@ -58,6 +58,15 @@ class ApiService {
     return _authSession(data);
   }
 
+  Future<AuthSession> loginWithGoogle({required String idToken}) async {
+    final data = await _request(
+      'POST',
+      '/auth/google',
+      body: {'id_token': idToken},
+    );
+    return _authSession(data);
+  }
+
   Future<void> saveFitnessProfile({
     required String token,
     required Map<String, Object?> profile,
