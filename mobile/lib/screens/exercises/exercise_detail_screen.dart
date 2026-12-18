@@ -1,9 +1,47 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/exercise.dart';
 import '../../services/api_service.dart';
+
+/// Extracts the 11-character (or general) YouTube video ID from supported URLs.
+String? extractYouTubeVideoId(String? rawUrl) {
+  if (rawUrl == null || rawUrl.trim().isEmpty) return null;
+  final uri = Uri.tryParse(rawUrl.trim());
+  final scheme = uri?.scheme.toLowerCase();
+  if (uri == null ||
+      (scheme != 'https' && scheme != 'http') ||
+      uri.host.isEmpty) {
+    return null;
+  }
+
+  final host = uri.host.toLowerCase();
+  if (host == 'youtu.be' || host == 'www.youtu.be') {
+    return uri.pathSegments.isNotEmpty
+        ? _validVideoId(uri.pathSegments.first)
+        : null;
+  } else if (host == 'youtube.com' || host == 'www.youtube.com') {
+    if (uri.path == '/watch') {
+      return _validVideoId(uri.queryParameters['v']);
+    }
+    if (uri.pathSegments.length >= 2 &&
+        (uri.pathSegments.first == 'shorts' ||
+            uri.pathSegments.first == 'embed')) {
+      return _validVideoId(uri.pathSegments[1]);
+    }
+  }
+  return null;
+}
+
+String? _validVideoId(String? value) {
+  if (value == null || !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(value)) {
+    return null;
+  }
+  return value;
+}
 
 class ExerciseDetailScreen extends StatefulWidget {
   const ExerciseDetailScreen({
@@ -12,12 +50,14 @@ class ExerciseDetailScreen extends StatefulWidget {
     this.api,
     this.token,
     this.initialExercise,
+    this.onLaunchVideo,
   });
 
   final int exerciseId;
   final ApiService? api;
   final String? token;
   final Exercise? initialExercise;
+  final Future<bool> Function(Uri uri)? onLaunchVideo;
 
   @override
   State<ExerciseDetailScreen> createState() => _ExerciseDetailScreenState();
@@ -95,9 +135,105 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     return [];
   }
 
+  Future<void> _openVideo(String rawUrl) async {
+    final uri = Uri.tryParse(rawUrl.trim());
+    if (uri == null || extractYouTubeVideoId(rawUrl) == null) return;
+
+    try {
+      final launcher =
+          widget.onLaunchVideo ??
+          (u) => launchUrl(u, mode: LaunchMode.externalApplication);
+      if (await launcher(uri)) return;
+    } on PlatformException {
+      // The OS may not have an app or browser available to handle the URL.
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open demonstration video.')),
+      );
+    }
+  }
+
+  Widget _buildVideoPreview(
+    BuildContext context,
+    String videoUrl,
+    String videoId,
+  ) {
+    final theme = Theme.of(context);
+    final thumbnailUrl = 'https://img.youtube.com/vi/$videoId/hqdefault.jpg';
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: InkWell(
+        onTap: () => _openVideo(videoUrl),
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.network(
+                thumbnailUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Container(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  child: const Center(
+                    child: Icon(Icons.ondemand_video_rounded, size: 48),
+                  ),
+                ),
+              ),
+              Container(color: Colors.black.withValues(alpha: 0.35)),
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.play_arrow_rounded,
+                        size: 36,
+                        color: theme.colorScheme.onPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        'Watch demonstration',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final steps = _instructionSteps();
+    final videoUrl = _exercise.videoUrl;
+    final videoId = extractYouTubeVideoId(videoUrl);
     return Scaffold(
       appBar: AppBar(title: const Text('Exercise details')),
       body: SafeArea(
@@ -111,6 +247,10 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (_isLoading) const LinearProgressIndicator(),
+                  if (videoUrl != null && videoId != null) ...[
+                    _buildVideoPreview(context, videoUrl, videoId),
+                    const SizedBox(height: 16),
+                  ],
                   Text(
                     _exercise.name,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
