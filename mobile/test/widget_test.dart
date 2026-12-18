@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fitvision/main.dart';
 import 'package:fitvision/screens/auth/login_screen.dart';
+import 'package:fitvision/screens/exercises/exercise_detail_screen.dart';
 import 'package:fitvision/screens/home/home_screen.dart';
 import 'package:fitvision/screens/profile/fitness_profile_screen.dart';
 import 'package:fitvision/services/api_service.dart';
@@ -444,7 +445,7 @@ void main() {
               'focus': 'Full Body',
               'exercises': [
                 {
-                  'exercise': {'name': 'Bodyweight Squat'},
+                  'exercise': {'id': 1, 'name': 'Bodyweight Squat'},
                   'sets': 3,
                   'reps': 12,
                 },
@@ -473,11 +474,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Beginner General Fitness Plan'), findsOneWidget);
-    expect(find.text('Day 1 - Full Body'), findsOneWidget);
-    await tester.tap(find.text('Day 1 - Full Body'));
+    expect(find.text('DAY 1'), findsOneWidget);
+    expect(find.text('Full Body'), findsOneWidget);
+    await tester.tap(find.text('Full Body'));
     await tester.pumpAndSettle();
     expect(find.text('Bodyweight Squat'), findsOneWidget);
     expect(find.text('3 sets x 12 reps'), findsOneWidget);
+    await tester.tap(find.text('Bodyweight Squat'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ExerciseDetailScreen), findsOneWidget);
   });
 
   test('exercise API applies filters and parses exercise records', () async {

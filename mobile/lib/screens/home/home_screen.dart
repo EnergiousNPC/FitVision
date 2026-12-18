@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../profile/fitness_profile_screen.dart';
 import '../exercises/exercise_library_screen.dart';
+import '../workouts/day_workout_screen.dart';
 import '../../utils/app_colors.dart';
 import '../../services/api_service.dart';
 
@@ -208,17 +209,17 @@ class _HomeScreenState extends State<HomeScreen> {
         unawaited(_handleBackPress());
       },
       child: Scaffold(
-      body: SafeArea(
-        child: _selectedDestination == 0
-            ? _buildDashboard(context)
-            : _buildComingSoon(context),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedDestination,
-        labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-        destinations: _destinations,
-        onDestinationSelected: _openDestination,
-      ),
+        body: SafeArea(
+          child: _selectedDestination == 0
+              ? _buildDashboard(context)
+              : _buildComingSoon(context),
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _selectedDestination,
+          labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+          destinations: _destinations,
+          onDestinationSelected: _openDestination,
+        ),
       ),
     );
   }
@@ -819,10 +820,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
-                  if (sessions is List)
-                    for (final session in sessions)
-                      if (session is Map<String, dynamic>)
-                        _buildWorkoutSession(context, session),
+                  if (sessions is List) ...[
+                    const SizedBox(height: 16),
+                    for (var i = 0; i < sessions.length; i++)
+                      if (sessions[i] is Map<String, dynamic>) ...[
+                        _buildWorkoutSession(
+                          context,
+                          sessions[i] as Map<String, dynamic>,
+                        ),
+                        if (i < sessions.length - 1) const SizedBox(height: 12),
+                      ],
+                  ],
                 ] else if (!_isPlanLoading && _planError == null) ...[
                   const SizedBox(height: 20),
                   const Text(
@@ -841,41 +849,87 @@ class _HomeScreenState extends State<HomeScreen> {
     BuildContext context,
     Map<String, dynamic> session,
   ) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final accentColor = isDark
+        ? AppColors.limeAccent
+        : AppColors.limeAccentDark;
+
     final exercises = session['exercises'];
-    final dayNumber = session['day_number'];
+    final exerciseCount = exercises is List
+        ? exercises.whereType<Map<String, dynamic>>().length
+        : 0;
+    final dayNumber = session['day_number'] ?? '';
     final focus = session['focus'] as String? ?? 'Workout';
 
     return Card(
-      child: ExpansionTile(
-        title: Text('Day $dayNumber - $focus'),
-        children: [
-          if (exercises is List)
-            for (final item in exercises)
-              if (item is Map<String, dynamic>)
-                _buildWorkoutExercise(context, item),
-          if (exercises is! List || exercises.isEmpty)
-            const ListTile(
-              title: Text('No matching exercises in the catalogue.'),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (context) => DayWorkoutScreen(
+                session: session,
+                api: widget.api,
+                token: widget.token,
+              ),
             ),
-        ],
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: isDark ? 0.16 : 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  'DAY $dayNumber',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: accentColor,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      focus,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '$exerciseCount exercise${exerciseCount == 1 ? '' : 's'}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.68,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+              ),
+            ],
+          ),
+        ),
       ),
-    );
-  }
-
-  Widget _buildWorkoutExercise(
-    BuildContext context,
-    Map<String, dynamic> item,
-  ) {
-    final exercise = item['exercise'];
-    final name = exercise is Map<String, dynamic>
-        ? exercise['name'] as String? ?? 'Exercise'
-        : 'Exercise';
-    final sets = item['sets'];
-    final reps = item['reps'];
-
-    return ListTile(
-      title: Text(name),
-      subtitle: Text('$sets sets x $reps reps'),
     );
   }
 }
@@ -891,7 +945,9 @@ class _SampleBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.1 : 0.06),
+        color: theme.colorScheme.onSurface.withValues(
+          alpha: isDark ? 0.1 : 0.06,
+        ),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
@@ -1072,7 +1128,9 @@ class _QuickAccessCard extends StatelessWidget {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: accentColor.withValues(alpha: isDark ? 0.16 : 0.14),
+                      color: accentColor.withValues(
+                        alpha: isDark ? 0.16 : 0.14,
+                      ),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(icon, size: 20, color: accentColor),
