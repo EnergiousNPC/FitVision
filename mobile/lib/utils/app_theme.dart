@@ -1,6 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_colors.dart';
+
+/// Persists and notifies listeners of the user's selected [ThemeMode].
+class ThemeController extends ValueNotifier<ThemeMode> {
+  ThemeController._() : super(ThemeMode.system);
+
+  static final ThemeController instance = ThemeController._();
+  static const String _prefKey = 'app_theme_mode';
+
+  Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_prefKey);
+    value = switch (saved) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    if (value == mode) {
+      return;
+    }
+    value = mode;
+    final prefs = await SharedPreferences.getInstance();
+    final serialized = switch (mode) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    };
+    await prefs.setString(_prefKey, serialized);
+  }
+}
 
 /// Builds Light and Dark ThemeData using the FitVision athletic palette.
 class AppTheme {

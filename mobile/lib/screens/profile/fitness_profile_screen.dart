@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/api_service.dart';
+import '../../utils/app_theme.dart';
 
 class FitnessProfileScreen extends StatefulWidget {
   const FitnessProfileScreen({super.key, this.api, this.token});
@@ -225,6 +226,8 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          _buildAppearanceSection(context),
+                          const SizedBox(height: 24),
                           Text(
                             'Your fitness details',
                             style: theme.textTheme.headlineSmall?.copyWith(
@@ -427,6 +430,62 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
           )
           .toList(),
       onChanged: onChanged,
+    );
+  }
+
+  Widget _buildAppearanceSection(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildSectionTitle(context, 'Appearance'),
+            const SizedBox(height: 4),
+            Text(
+              'Choose how FitVision looks on this device.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+              ),
+            ),
+            const SizedBox(height: 12),
+            ValueListenableBuilder<ThemeMode>(
+              valueListenable: ThemeController.instance,
+              builder: (context, themeMode, _) {
+                return SegmentedButton<ThemeMode>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment<ThemeMode>(
+                      value: ThemeMode.light,
+                      icon: Icon(Icons.light_mode_outlined),
+                      label: Text('Light'),
+                    ),
+                    ButtonSegment<ThemeMode>(
+                      value: ThemeMode.dark,
+                      icon: Icon(Icons.dark_mode_outlined),
+                      label: Text('Dark'),
+                    ),
+                    ButtonSegment<ThemeMode>(
+                      value: ThemeMode.system,
+                      icon: Icon(Icons.brightness_auto_outlined),
+                      label: Text('System'),
+                    ),
+                  ],
+                  selected: {themeMode},
+                  onSelectionChanged: (selection) {
+                    if (selection.isNotEmpty) {
+                      unawaited(
+                        ThemeController.instance.setThemeMode(selection.first),
+                      );
+                    }
+                  },
+                );
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 

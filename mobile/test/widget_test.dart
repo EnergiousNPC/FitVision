@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -157,7 +158,10 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
 
     await tester.tap(
-      find.widgetWithIcon(IconButton, Icons.account_circle_outlined),
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Profile'),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -258,6 +262,7 @@ void main() {
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), '175');
     await tester.enterText(fields.at(1), '72');
+    await tester.ensureVisible(find.widgetWithText(FilterChip, 'Dumbbells'));
     await tester.tap(find.widgetWithText(FilterChip, 'Dumbbells'));
     await tester.ensureVisible(find.text('Save profile'));
     await tester.tap(find.text('Save profile'));
@@ -305,7 +310,9 @@ void main() {
     await tester.tap(find.text('Advanced').last);
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.widgetWithText(FilterChip, 'Dumbbells'));
     await tester.tap(find.widgetWithText(FilterChip, 'Dumbbells'));
+    await tester.ensureVisible(find.widgetWithText(FilterChip, 'Barbell'));
     await tester.tap(find.widgetWithText(FilterChip, 'Barbell'));
     await tester.ensureVisible(find.widgetWithText(ChoiceChip, '5'));
     await tester.tap(find.widgetWithText(ChoiceChip, '5'));
@@ -703,5 +710,73 @@ void main() {
 
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('back from another tab returns to Home before showing exit dialog', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Workouts'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Weekly workout plan'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Good to see you, Alex'), findsOneWidget);
+    expect(find.text('Exit FitVision?'), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Exit FitVision?'), findsOneWidget);
+    expect(find.text('Are you sure you want to exit the app?'), findsOneWidget);
+  });
+
+  testWidgets('exit dialog Stay keeps app open and Exit pops navigator', (
+    WidgetTester tester,
+  ) async {
+    var systemPopped = false;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.pop') {
+        systemPopped = true;
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Exit FitVision?'), findsOneWidget);
+
+    await tester.tap(find.text('Stay'));
+    await tester.pumpAndSettle();
+    expect(find.text('Exit FitVision?'), findsNothing);
+    expect(systemPopped, isFalse);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Exit FitVision?'), findsNothing);
+    expect(systemPopped, isFalse);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Exit'));
+    await tester.pumpAndSettle();
+    expect(systemPopped, isTrue);
   });
 }

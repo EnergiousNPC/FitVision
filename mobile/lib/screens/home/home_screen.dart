@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../profile/fitness_profile_screen.dart';
 import '../exercises/exercise_library_screen.dart';
@@ -24,6 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, dynamic>? _workoutPlan;
   String? _planError;
   bool _isPlanLoading = false;
+  bool _isExitDialogOpen = false;
 
   @override
   void initState() {
@@ -153,21 +155,60 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<void> _handleBackPress() async {
+    if (_selectedDestination != 0) {
+      setState(() {
+        _selectedDestination = 0;
+      });
+      return;
+    }
+
+    if (_isExitDialogOpen) {
+      return;
+    }
+
+    _isExitDialogOpen = true;
+    try {
+      final shouldExit = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: const Text('Exit FitVision?'),
+            content: const Text('Are you sure you want to exit the app?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Stay'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Exit'),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (shouldExit == true && mounted) {
+        await SystemNavigator.pop();
+      }
+    } finally {
+      _isExitDialogOpen = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('FitVision'),
-        actions: [
-          IconButton(
-            tooltip: 'Profile',
-            onPressed: _openProfile,
-            icon: const Icon(Icons.account_circle_outlined),
-          ),
-        ],
-      ),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) {
+          return;
+        }
+        unawaited(_handleBackPress());
+      },
+      child: Scaffold(
       body: SafeArea(
-        top: false,
         child: _selectedDestination == 0
             ? _buildDashboard(context)
             : _buildComingSoon(context),
@@ -177,6 +218,7 @@ class _HomeScreenState extends State<HomeScreen> {
         labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
         destinations: _destinations,
         onDestinationSelected: _openDestination,
+      ),
       ),
     );
   }
