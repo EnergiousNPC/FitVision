@@ -63,6 +63,41 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
       ),
+      cardTheme: CardThemeData(
+        color: surfaceColor,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: borderColor),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: surfaceColor,
+        indicatorColor: AppColors.limeAccent.withValues(
+          alpha: isLight ? 0.28 : 0.22,
+        ),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return IconThemeData(color: isLight ? AppColors.charcoalInk : AppColors.limeAccent);
+          }
+          return IconThemeData(color: mutedTextColor);
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return TextStyle(
+              color: textColor,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            );
+          }
+          return TextStyle(
+            color: mutedTextColor,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          );
+        }),
+      ),
       textTheme: TextTheme(
         headlineMedium: TextStyle(
           color: textColor,
