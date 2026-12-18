@@ -1,6 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_colors.dart';
+
+/// Persists and notifies listeners of the user's selected [ThemeMode].
+class ThemeController extends ValueNotifier<ThemeMode> {
+  ThemeController._() : super(ThemeMode.system);
+
+  static final ThemeController instance = ThemeController._();
+  static const String _prefKey = 'app_theme_mode';
+
+  Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_prefKey);
+    value = switch (saved) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    if (value == mode) {
+      return;
+    }
+    value = mode;
+    final prefs = await SharedPreferences.getInstance();
+    final serialized = switch (mode) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    };
+    await prefs.setString(_prefKey, serialized);
+  }
+}
 
 /// Builds Light and Dark ThemeData using the FitVision athletic palette.
 class AppTheme {
@@ -62,6 +95,41 @@ class AppTheme {
         foregroundColor: textColor,
         elevation: 0,
         scrolledUnderElevation: 0,
+      ),
+      cardTheme: CardThemeData(
+        color: surfaceColor,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: borderColor),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: surfaceColor,
+        indicatorColor: AppColors.limeAccent.withValues(
+          alpha: isLight ? 0.28 : 0.22,
+        ),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return IconThemeData(color: isLight ? AppColors.charcoalInk : AppColors.limeAccent);
+          }
+          return IconThemeData(color: mutedTextColor);
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return TextStyle(
+              color: textColor,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            );
+          }
+          return TextStyle(
+            color: mutedTextColor,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          );
+        }),
       ),
       textTheme: TextTheme(
         headlineMedium: TextStyle(
