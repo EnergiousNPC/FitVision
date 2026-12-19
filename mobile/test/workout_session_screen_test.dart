@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'package:fitvision/screens/workouts/day_workout_screen.dart';
 import 'package:fitvision/screens/workouts/workout_session_screen.dart';
 import 'package:fitvision/services/api_service.dart';
 
@@ -156,6 +157,76 @@ void main() {
         },
       ],
     });
+  });
+
+  testWidgets('day session starts its plan with the API service and token', (
+    WidgetTester tester,
+  ) async {
+    http.Request? logRequest;
+    final api = _apiWith((request) async {
+      logRequest = request;
+      return _successResponse({'id': 8});
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DayWorkoutScreen(
+          api: api,
+          token: 'test-token',
+          session: {
+            'id': 22,
+            'day_number': 1,
+            'focus': 'Full Body',
+            'exercises': [
+              _exercise(
+                id: 3,
+                name: 'Air Squat',
+                equipment: 'Bodyweight',
+                reps: 8,
+              ),
+            ],
+          },
+        ),
+      ),
+    );
+    expect(find.text('Air Squat'), findsOneWidget);
+    expect(find.text('Start Workout'), findsOneWidget);
+    final startButton = find.text('Start Workout');
+    await tester.ensureVisible(startButton);
+    await tester.tap(startButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(WorkoutSessionScreen), findsOneWidget);
+
+    final checkbox = find.byKey(const ValueKey('set-complete-0-0'));
+    await tester.ensureVisible(checkbox);
+    await tester.tap(checkbox);
+    final finishButton = find.byKey(const ValueKey('workout-finish'));
+    await tester.scrollUntilVisible(
+      finishButton,
+      100,
+      scrollable: find
+          .descendant(
+            of: find.byType(WorkoutSessionScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(finishButton);
+    await tester.pumpAndSettle();
+
+    expect(logRequest?.url.path, '/api/logs');
+    expect(logRequest?.headers['authorization'], 'Bearer test-token');
+    final payload = jsonDecode(logRequest!.body) as Map<String, dynamic>;
+    expect(payload['plan_session_id'], 22);
+    expect(payload['sets'], [
+      {
+        'exercise_id': 3,
+        'set_number': 1,
+        'reps_completed': 8,
+        'weight_kg': 0.0,
+      },
+    ]);
+    expect(find.text('Workout logged successfully.'), findsOneWidget);
   });
 
   testWidgets('rejects zero reps and zero duration without posting', (

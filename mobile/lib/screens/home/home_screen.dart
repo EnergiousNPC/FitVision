@@ -140,29 +140,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _startWorkout(Map<String, dynamic> session) async {
-    final api = widget.api;
-    final token = widget.token;
-    if (api == null || token == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sign in to record a workout.')),
-      );
-      return;
-    }
-
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (context) =>
-            WorkoutSessionScreen(api: api, token: token, session: session),
-      ),
-    );
-    if (saved == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Workout logged successfully.')),
-      );
-    }
-  }
-
   void _openProgress() {
     setState(() {
       _selectedDestination = 0;
@@ -275,8 +252,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 24),
                   Text(
                     'Quick access',
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w700),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   _buildQuickAccess(context, constraints.maxWidth),
