@@ -35,6 +35,9 @@ class Exercise(db.Model):
     # Short description shown in the exercise list UI.
     description = db.Column(db.Text, nullable=True)
 
+    # Optional YouTube demonstration video URL.
+    video_url = db.Column(db.String(255), nullable=True)
+
     # Relationships
     equipment_required = db.relationship("Equipment", back_populates="exercises")
     plan_exercises = db.relationship("PlanExercise", back_populates="exercise")
@@ -52,6 +55,7 @@ class Exercise(db.Model):
             "equipment_id": self.equipment_id,
             "instructions": self.instructions,
             "description": self.description,
+            "video_url": self.video_url,
         }
 
     def __repr__(self):

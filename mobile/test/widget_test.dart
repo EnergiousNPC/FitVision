@@ -1,12 +1,16 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fitvision/main.dart';
+import 'package:fitvision/screens/auth/login_screen.dart';
+import 'package:fitvision/screens/exercises/exercise_detail_screen.dart';
 import 'package:fitvision/screens/home/home_screen.dart';
 import 'package:fitvision/screens/profile/fitness_profile_screen.dart';
 import 'package:fitvision/services/api_service.dart';
@@ -38,7 +42,7 @@ void main() {
   ) async {
     await tester.pumpWidget(MyApp());
 
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('BUILD A STRONGER YOU.'), findsOneWidget);
     expect(find.text('Email'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
   });
@@ -50,8 +54,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     await tester.pumpWidget(MyApp());
 
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('BUILD A STRONGER YOU.'), findsOneWidget);
+    expect(find.text('LOG IN'), findsOneWidget);
 
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
@@ -61,7 +65,8 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(MyApp());
-    await tester.tap(find.text('Sign in'));
+    await tester.ensureVisible(find.text('LOG IN'));
+    await tester.tap(find.text('LOG IN'));
     await tester.pumpAndSettle();
 
     expect(find.text('Enter your email address.'), findsOneWidget);
@@ -89,7 +94,8 @@ void main() {
       'alex@example.com',
     );
     await tester.enterText(find.byType(TextFormField).at(1), 'password123');
-    await tester.tap(find.text('Sign in'));
+    await tester.ensureVisible(find.text('LOG IN'));
+    await tester.tap(find.text('LOG IN'));
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeScreen), findsOneWidget);
@@ -153,7 +159,10 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
 
     await tester.tap(
-      find.widgetWithIcon(IconButton, Icons.account_circle_outlined),
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Profile'),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -254,6 +263,7 @@ void main() {
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), '175');
     await tester.enterText(fields.at(1), '72');
+    await tester.ensureVisible(find.widgetWithText(FilterChip, 'Dumbbells'));
     await tester.tap(find.widgetWithText(FilterChip, 'Dumbbells'));
     await tester.ensureVisible(find.text('Save profile'));
     await tester.tap(find.text('Save profile'));
@@ -301,7 +311,9 @@ void main() {
     await tester.tap(find.text('Advanced').last);
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.widgetWithText(FilterChip, 'Dumbbells'));
     await tester.tap(find.widgetWithText(FilterChip, 'Dumbbells'));
+    await tester.ensureVisible(find.widgetWithText(FilterChip, 'Barbell'));
     await tester.tap(find.widgetWithText(FilterChip, 'Barbell'));
     await tester.ensureVisible(find.widgetWithText(ChoiceChip, '5'));
     await tester.tap(find.widgetWithText(ChoiceChip, '5'));
@@ -379,8 +391,8 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(MyApp());
-    await tester.ensureVisible(find.text('Create account').first);
-    await tester.tap(find.text('Create account').first);
+    await tester.ensureVisible(find.text('Sign up'));
+    await tester.tap(find.text('Sign up'));
     await tester.pumpAndSettle();
 
     expect(find.text('Full name'), findsOneWidget);
@@ -400,8 +412,8 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(MyApp());
-    await tester.ensureVisible(find.text('Create account').first);
-    await tester.tap(find.text('Create account').first);
+    await tester.ensureVisible(find.text('Sign up'));
+    await tester.tap(find.text('Sign up'));
     await tester.pumpAndSettle();
 
     final fields = find.byType(TextFormField);
@@ -433,7 +445,7 @@ void main() {
               'focus': 'Full Body',
               'exercises': [
                 {
-                  'exercise': {'name': 'Bodyweight Squat'},
+                  'exercise': {'id': 1, 'name': 'Bodyweight Squat'},
                   'sets': 3,
                   'reps': 12,
                 },
@@ -462,11 +474,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Beginner General Fitness Plan'), findsOneWidget);
-    expect(find.text('Day 1 - Full Body'), findsOneWidget);
-    await tester.tap(find.text('Day 1 - Full Body'));
+    expect(find.text('DAY 1'), findsOneWidget);
+    expect(find.text('Full Body'), findsOneWidget);
+    await tester.tap(find.text('Full Body'));
     await tester.pumpAndSettle();
     expect(find.text('Bodyweight Squat'), findsOneWidget);
     expect(find.text('3 sets x 12 reps'), findsOneWidget);
+    await tester.tap(find.text('Bodyweight Squat'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ExerciseDetailScreen), findsOneWidget);
   });
 
   test('exercise API applies filters and parses exercise records', () async {
@@ -616,4 +632,156 @@ void main() {
       ]);
     },
   );
+
+  testWidgets('Google Sign-In sends id_token and opens HomeScreen', (
+    WidgetTester tester,
+  ) async {
+    String? sentIdToken;
+    final api = _apiWith((request) async {
+      if (request.url.path == '/api/auth/google') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        sentIdToken = body['id_token'] as String?;
+        return _successResponse({
+          'user': {'username': 'GoogleAlex'},
+          'access_token': 'google-jwt-token',
+        });
+      }
+      if (request.url.path == '/api/plans') {
+        return _successResponse([]);
+      }
+      return _successResponse(null, statusCode: 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          api: api,
+          googleIdTokenProvider: () async => 'mock-google-id-token',
+        ),
+      ),
+    );
+
+    await tester.ensureVisible(find.text('Continue with Google'));
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pumpAndSettle();
+
+    expect(sentIdToken, 'mock-google-id-token');
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.text('Good to see you, GoogleAlex'), findsOneWidget);
+  });
+
+  testWidgets('Google Sign-In shows error when id_token is missing', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          api: _apiWith((_) async => _successResponse(null, statusCode: 404)),
+          googleIdTokenProvider: () async => null,
+        ),
+      ),
+    );
+
+    await tester.ensureVisible(find.text('Continue with Google'));
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Google Sign-In did not return an ID token.'),
+      findsOneWidget,
+    );
+    expect(find.byType(LoginScreen), findsOneWidget);
+  });
+
+  testWidgets('Google Sign-In cancellation stays on LoginScreen silently', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          api: _apiWith((_) async => _successResponse(null, statusCode: 404)),
+          googleIdTokenProvider: () async {
+            throw const GoogleSignInException(
+              code: GoogleSignInExceptionCode.canceled,
+            );
+          },
+        ),
+      ),
+    );
+
+    await tester.ensureVisible(find.text('Continue with Google'));
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('back from another tab returns to Home before showing exit dialog', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Workouts'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Weekly workout plan'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Good to see you, Alex'), findsOneWidget);
+    expect(find.text('Exit FitVision?'), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Exit FitVision?'), findsOneWidget);
+    expect(find.text('Are you sure you want to exit the app?'), findsOneWidget);
+  });
+
+  testWidgets('exit dialog Stay keeps app open and Exit pops navigator', (
+    WidgetTester tester,
+  ) async {
+    var systemPopped = false;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.pop') {
+        systemPopped = true;
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Exit FitVision?'), findsOneWidget);
+
+    await tester.tap(find.text('Stay'));
+    await tester.pumpAndSettle();
+    expect(find.text('Exit FitVision?'), findsNothing);
+    expect(systemPopped, isFalse);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Exit FitVision?'), findsNothing);
+    expect(systemPopped, isFalse);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Exit'));
+    await tester.pumpAndSettle();
+    expect(systemPopped, isTrue);
+  });
 }

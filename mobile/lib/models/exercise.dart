@@ -9,6 +9,7 @@ class Exercise {
     this.equipmentId,
     this.description,
     this.instructions,
+    this.videoUrl,
     List<String>? targetMuscles,
   })  : muscleGroup = muscleGroup ?? category ?? 'General',
         targetMuscles = targetMuscles ?? const [];
@@ -21,6 +22,7 @@ class Exercise {
   final int? equipmentId;
   final String? description;
   final Object? instructions;
+  final String? videoUrl;
   final List<String> targetMuscles;
 
   factory Exercise.fromJson(Map<String, dynamic> json) {
@@ -48,6 +50,9 @@ class Exercise {
           : null,
       instructions: json['instructions'] is String
           ? json['instructions'] as String
+          : null,
+      videoUrl: json['video_url'] is String
+          ? json['video_url'] as String
           : null,
     );
   }

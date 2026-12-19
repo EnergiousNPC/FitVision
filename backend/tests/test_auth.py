@@ -109,3 +109,122 @@ class TestDeleteAccount:
         resp2 = client.get("/api/auth/me", headers=auth_header(token))
         # The user row is gone so it should return 404.
         assert resp2.status_code == 404
+
+
+class TestGoogleAuth:
+
+    def test_first_time_google_creates_account_and_profile(self, client, monkeypatch):
+        """First-time Google login creates a separate google User and FitnessProfile."""
+        from app.models.fitness_profile import FitnessProfile
+        from app.models.user import User
+
+        monkeypatch.setattr(
+            "app.routes.auth.google_id_token.verify_oauth2_token",
+            lambda token, req, aud: {
+                "iss": "https://accounts.google.com",
+                "sub": "google-sub-123",
+                "email": "athlete@example.com",
+                "email_verified": True,
+                "name": "Athlete One",
+            },
+        )
+
+        resp = client.post("/api/auth/google", json={"id_token": "valid-token"})
+        assert resp.status_code == 201
+        data = resp.get_json()["data"]
+        assert "access_token" in data
+        assert data["user"]["email"] == "athlete@example.com"
+
+        user = User.query.filter_by(
+            auth_provider="google", google_sub="google-sub-123"
+        ).first()
+        assert user is not None
+        assert user.password_hash is None
+        assert FitnessProfile.query.filter_by(user_id=user.id).first() is not None
+
+    def test_returning_google_user_logs_in(self, client, monkeypatch):
+        """Returning Google user logs in with 200 and reuses the same Google User."""
+        monkeypatch.setattr(
+            "app.routes.auth.google_id_token.verify_oauth2_token",
+            lambda token, req, aud: {
+                "iss": "accounts.google.com",
+                "sub": "google-sub-456",
+                "email": "returning@example.com",
+                "email_verified": True,
+                "name": "Returning User",
+            },
+        )
+
+        resp1 = client.post("/api/auth/google", json={"id_token": "valid-token"})
+        assert resp1.status_code == 201
+        user_id_1 = resp1.get_json()["data"]["user"]["id"]
+
+        resp2 = client.post("/api/auth/google", json={"id_token": "valid-token"})
+        assert resp2.status_code == 200
+        user_id_2 = resp2.get_json()["data"]["user"]["id"]
+        assert user_id_1 == user_id_2
+
+    def test_same_email_creates_separate_local_and_google_accounts(
+        self, client, monkeypatch
+    ):
+        """Same email for local and Google must create two independent Users & profiles."""
+        from app.models.fitness_profile import FitnessProfile
+        from app.models.user import User
+
+        reg = register_user(
+            client, email="shared@example.com", username="local_shared"
+        )
+        assert reg.status_code == 201
+        local_id = reg.get_json()["data"]["user"]["id"]
+
+        monkeypatch.setattr(
+            "app.routes.auth.google_id_token.verify_oauth2_token",
+            lambda token, req, aud: {
+                "iss": "https://accounts.google.com",
+                "sub": "google-sub-shared",
+                "email": "shared@example.com",
+                "email_verified": True,
+                "name": "Shared User",
+            },
+        )
+
+        g_resp = client.post("/api/auth/google", json={"id_token": "valid-token"})
+        assert g_resp.status_code == 201
+        google_id = g_resp.get_json()["data"]["user"]["id"]
+
+        assert local_id != google_id
+        assert User.query.filter_by(email="shared@example.com").count() == 2
+        assert FitnessProfile.query.filter_by(user_id=local_id).count() == 1
+        assert FitnessProfile.query.filter_by(user_id=google_id).count() == 1
+
+    def test_invalid_or_expired_google_token_returns_401(self, client, monkeypatch):
+        """Invalid, expired, or wrong-audience tokens return 401."""
+        def _raise(*args, **kwargs):
+            raise ValueError("Token expired or wrong audience")
+
+        monkeypatch.setattr(
+            "app.routes.auth.google_id_token.verify_oauth2_token", _raise
+        )
+
+        resp = client.post("/api/auth/google", json={"id_token": "bad-token"})
+        assert resp.status_code == 401
+
+    def test_unverified_email_returns_401(self, client, monkeypatch):
+        """Unverified Google email returns 401."""
+        monkeypatch.setattr(
+            "app.routes.auth.google_id_token.verify_oauth2_token",
+            lambda token, req, aud: {
+                "iss": "https://accounts.google.com",
+                "sub": "google-sub-unverified",
+                "email": "unverified@example.com",
+                "email_verified": False,
+            },
+        )
+
+        resp = client.post("/api/auth/google", json={"id_token": "valid-token"})
+        assert resp.status_code == 401
+
+    def test_missing_id_token_returns_400(self, client):
+        """Missing id_token returns 400."""
+        resp = client.post("/api/auth/google", json={})
+        assert resp.status_code == 400
