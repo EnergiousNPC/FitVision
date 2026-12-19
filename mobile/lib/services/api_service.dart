@@ -184,6 +184,14 @@ class ApiService {
     return data;
   }
 
+  Future<List<Map<String, dynamic>>> getWorkoutLogs(String token) async {
+    final data = await _request('GET', '/logs', token: token);
+    if (data is! List) {
+      throw const ApiException('The workout history response was invalid.');
+    }
+    return data.whereType<Map<String, dynamic>>().toList();
+  }
+
   Future<List<Exercise>> getExercises(
     String token, {
     String? muscle,

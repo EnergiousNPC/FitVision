@@ -13,6 +13,7 @@ import 'package:fitvision/screens/auth/login_screen.dart';
 import 'package:fitvision/screens/exercises/exercise_detail_screen.dart';
 import 'package:fitvision/screens/home/home_screen.dart';
 import 'package:fitvision/screens/profile/fitness_profile_screen.dart';
+import 'package:fitvision/screens/progress/workout_history_screen.dart';
 import 'package:fitvision/services/api_service.dart';
 
 http.Response _successResponse(Object? data, {int statusCode = 200}) {
@@ -132,7 +133,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Exercise Library'), findsOneWidget);
-    expect(find.text('Sign in to access the exercise library.'), findsOneWidget);
+    expect(
+      find.text('Sign in to access the exercise library.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('profile tab opens the fitness profile screen', (
@@ -717,32 +721,36 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
-  testWidgets('back from another tab returns to Home before showing exit dialog', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+  testWidgets(
+    'back from another tab returns to Home before showing exit dialog',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Workouts'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Weekly workout plan'), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Workouts'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Weekly workout plan'), findsOneWidget);
 
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
 
-    expect(find.text('Good to see you, Alex'), findsOneWidget);
-    expect(find.text('Exit FitVision?'), findsNothing);
+      expect(find.text('Good to see you, Alex'), findsOneWidget);
+      expect(find.text('Exit FitVision?'), findsNothing);
 
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
 
-    expect(find.text('Exit FitVision?'), findsOneWidget);
-    expect(find.text('Are you sure you want to exit the app?'), findsOneWidget);
-  });
+      expect(find.text('Exit FitVision?'), findsOneWidget);
+      expect(
+        find.text('Are you sure you want to exit the app?'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('exit dialog Stay keeps app open and Exit pops navigator', (
     WidgetTester tester,
@@ -750,11 +758,11 @@ void main() {
     var systemPopped = false;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'SystemNavigator.pop') {
-        systemPopped = true;
-      }
-      return null;
-    });
+          if (call.method == 'SystemNavigator.pop') {
+            systemPopped = true;
+          }
+          return null;
+        });
     addTearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, null);
@@ -783,5 +791,123 @@ void main() {
     await tester.tap(find.text('Exit'));
     await tester.pumpAndSettle();
     expect(systemPopped, isTrue);
+  });
+
+  testWidgets('WorkoutHistoryScreen displays completed workouts', (
+    WidgetTester tester,
+  ) async {
+    final api = _apiWith((request) async {
+      if (request.url.path == '/api/logs') {
+        return _successResponse([
+          {
+            'id': 1,
+            'workout_name': 'Upper Body Strength',
+            'completed_at': '2026-12-18T10:30:00Z',
+            'duration_minutes': 40,
+            'exercises': [
+              {'name': 'Push-Up'},
+              {'name': 'Dumbbell Row'},
+            ],
+          },
+        ]);
+      }
+      return _successResponse(null, statusCode: 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WorkoutHistoryScreen(api: api, token: 'test-token'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Upper Body Strength'), findsOneWidget);
+    expect(find.text('Dec 18, 2026'), findsOneWidget);
+    expect(find.text('40 min'), findsOneWidget);
+    expect(find.text('2 exercises'), findsOneWidget);
+  });
+
+  testWidgets('WorkoutHistoryScreen shows empty state when no logs exist', (
+    WidgetTester tester,
+  ) async {
+    final api = _apiWith((request) async {
+      if (request.url.path == '/api/logs') {
+        return _successResponse([]);
+      }
+      return _successResponse(null, statusCode: 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WorkoutHistoryScreen(api: api, token: 'test-token'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No completed workouts yet'), findsOneWidget);
+  });
+
+  testWidgets('WorkoutHistoryScreen shows error state and retries', (
+    WidgetTester tester,
+  ) async {
+    var attempts = 0;
+    final api = _apiWith((request) async {
+      attempts++;
+      if (attempts == 1) {
+        return http.Response(
+          jsonEncode({'success': false, 'error': 'Could not load logs.'}),
+          500,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return _successResponse([
+        {
+          'id': 2,
+          'workout_name': 'Leg Day',
+          'completed_at': '2026-12-19T08:00:00Z',
+        },
+      ]);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WorkoutHistoryScreen(api: api, token: 'test-token'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not load logs.'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Leg Day'), findsOneWidget);
+  });
+
+  testWidgets('Progress quick-access card navigates to WorkoutHistoryScreen', (
+    WidgetTester tester,
+  ) async {
+    final api = _apiWith((request) async {
+      if (request.url.path == '/api/plans') {
+        return _successResponse([]);
+      }
+      if (request.url.path == '/api/logs') {
+        return _successResponse([]);
+      }
+      return _successResponse(null, statusCode: 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(api: api, token: 'test-token'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Progress'));
+    await tester.tap(find.text('Progress'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WorkoutHistoryScreen), findsOneWidget);
+    expect(find.text('Workout history'), findsOneWidget);
   });
 }
