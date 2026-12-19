@@ -44,7 +44,10 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
         _setInputs.add(
           List.generate(
             exercise.sets,
-            (_) => _WorkoutSetInput(plannedReps: exercise.reps),
+            (_) => _WorkoutSetInput(
+              plannedReps: exercise.reps,
+              bodyweight: exercise.isBodyweight,
+            ),
           ),
         );
       }
@@ -308,9 +311,9 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
           inputFormatters: [
             FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
           ],
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Weight',
-            hintText: 'Enter 0 for bodyweight',
+            hintText: exercise.isBodyweight ? 'Bodyweight' : null,
             suffixText: 'kg',
             border: OutlineInputBorder(),
           ),
@@ -338,13 +341,14 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
 }
 
 class _WorkoutSetInput {
-  _WorkoutSetInput({int? plannedReps})
+  _WorkoutSetInput({int? plannedReps, bool bodyweight = false})
     : repsController = TextEditingController(
         text: plannedReps?.toString() ?? '',
-      );
+      ),
+      weightController = TextEditingController(text: bodyweight ? '0' : '');
 
   final TextEditingController repsController;
-  final TextEditingController weightController = TextEditingController();
+  final TextEditingController weightController;
   final TextEditingController durationController = TextEditingController();
   bool isCompleted = false;
 
@@ -362,6 +366,7 @@ class _WorkoutExercise {
     required this.sets,
     required this.reps,
     required this.durationSeconds,
+    required this.isBodyweight,
   });
 
   final int id;
@@ -369,6 +374,7 @@ class _WorkoutExercise {
   final int sets;
   final int? reps;
   final int? durationSeconds;
+  final bool isBodyweight;
 
   factory _WorkoutExercise.fromJson(Map<String, dynamic> json) {
     final exercise = json['exercise'];
@@ -387,6 +393,9 @@ class _WorkoutExercise {
       sets: sets,
       reps: reps is int ? reps : null,
       durationSeconds: durationSeconds is int ? durationSeconds : null,
+      isBodyweight:
+          exercise['equipment'] is String &&
+          (exercise['equipment'] as String).toLowerCase() == 'bodyweight',
     );
   }
 }

@@ -164,6 +164,17 @@ class ApiService {
     return data;
   }
 
+  Future<Map<String, dynamic>> logWorkout({
+    required String token,
+    required Map<String, Object?> workout,
+  }) async {
+    final data = await _request('POST', '/logs', token: token, body: workout);
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('The workout log response was invalid.');
+    }
+    return data;
+  }
+
   Future<List<Exercise>> getExercises(
     String token, {
     String? muscle,
@@ -205,11 +216,7 @@ class ApiService {
   }
 
   Future<Exercise> getExercise(String token, int exerciseId) async {
-    final data = await _request(
-      'GET',
-      '/exercises/$exerciseId',
-      token: token,
-    );
+    final data = await _request('GET', '/exercises/$exerciseId', token: token);
     if (data is! Map<String, dynamic>) {
       throw const ApiException('The exercise response was invalid.');
     }
@@ -221,11 +228,7 @@ class ApiService {
   }
 
   Future<List<Map<String, dynamic>>> getEquipment(String token) async {
-    final data = await _request(
-      'GET',
-      '/exercises/equipment',
-      token: token,
-    );
+    final data = await _request('GET', '/exercises/equipment', token: token);
     if (data is! List) {
       throw const ApiException('The equipment catalogue response was invalid.');
     }
