@@ -4,6 +4,7 @@ import '../../models/exercise.dart';
 import '../../services/api_service.dart';
 import '../../utils/app_colors.dart';
 import '../exercises/exercise_detail_screen.dart';
+import 'workout_session_screen.dart';
 
 class DayWorkoutScreen extends StatelessWidget {
   const DayWorkoutScreen({
@@ -84,6 +85,14 @@ class DayWorkoutScreen extends StatelessWidget {
                       ),
                       if (i < exercises.length - 1) const SizedBox(height: 12),
                     ],
+                  if (exercises.isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    FilledButton.icon(
+                      onPressed: () => _startWorkout(context),
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: const Text('Start Workout'),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -91,6 +100,32 @@ class DayWorkoutScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _startWorkout(BuildContext context) async {
+    final service = api;
+    final authToken = token;
+    if (service == null || authToken == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sign in to record a workout.')),
+      );
+      return;
+    }
+
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (context) => WorkoutSessionScreen(
+          api: service,
+          token: authToken,
+          session: session,
+        ),
+      ),
+    );
+    if (saved == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Workout logged successfully.')),
+      );
+    }
   }
 
   Widget _buildHeaderCard({
