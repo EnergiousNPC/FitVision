@@ -218,10 +218,9 @@ class _WorkoutHistoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final title = _resolveTitle(log);
-    final dateText = _formatDate(log['completed_at'] ?? log['created_at']);
+    final title = 'Completed workout';
+    final dateText = _formatDate(log['logged_at']);
     final durationText = _formatDuration(log);
-    final exerciseCountText = _formatExerciseCount(log);
 
     return Card(
       child: Padding(
@@ -263,25 +262,12 @@ class _WorkoutHistoryCard extends StatelessWidget {
                       ),
                     ),
                   ],
-                  if (durationText != null || exerciseCountText != null) ...[
+                  if (durationText != null) ...[
                     const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        if (durationText != null)
-                          _HistoryMetaTag(
-                            icon: Icons.schedule_rounded,
-                            label: durationText,
-                            isDark: isDark,
-                          ),
-                        if (exerciseCountText != null)
-                          _HistoryMetaTag(
-                            icon: Icons.fitness_center_outlined,
-                            label: exerciseCountText,
-                            isDark: isDark,
-                          ),
-                      ],
+                    _HistoryMetaTag(
+                      icon: Icons.schedule_rounded,
+                      label: durationText,
+                      isDark: isDark,
                     ),
                   ],
                 ],
@@ -291,21 +277,6 @@ class _WorkoutHistoryCard extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _resolveTitle(Map<String, dynamic> log) {
-    final candidates = [
-      log['workout_name'],
-      log['focus'],
-      log['title'],
-      log['name'],
-    ];
-    for (final candidate in candidates) {
-      if (candidate is String && candidate.trim().isNotEmpty) {
-        return candidate.trim();
-      }
-    }
-    return 'Completed Workout';
   }
 
   String? _formatDate(Object? rawDate) {
@@ -337,26 +308,8 @@ class _WorkoutHistoryCard extends StatelessWidget {
 
   String? _formatDuration(Map<String, dynamic> log) {
     final minutes = log['duration_minutes'];
-    if (minutes is num && minutes > 0) {
+    if (minutes is num && minutes.isFinite && minutes >= 0) {
       return '${minutes.round()} min';
-    }
-    final seconds = log['duration_seconds'];
-    if (seconds is num && seconds > 0) {
-      final mins = (seconds / 60).round();
-      return mins > 0 ? '$mins min' : '${seconds.round()}s';
-    }
-    return null;
-  }
-
-  String? _formatExerciseCount(Map<String, dynamic> log) {
-    final exercises = log['exercises'];
-    if (exercises is List && exercises.isNotEmpty) {
-      final count = exercises.length;
-      return '$count exercise${count == 1 ? '' : 's'}';
-    }
-    final count = log['exercise_count'];
-    if (count is int && count > 0) {
-      return '$count exercise${count == 1 ? '' : 's'}';
     }
     return null;
   }

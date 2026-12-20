@@ -801,13 +801,11 @@ void main() {
         return _successResponse([
           {
             'id': 1,
-            'workout_name': 'Upper Body Strength',
-            'completed_at': '2026-12-18T10:30:00Z',
+            'user_id': 7,
+            'plan_session_id': 3,
+            'logged_at': '2026-12-18T10:30:00Z',
             'duration_minutes': 40,
-            'exercises': [
-              {'name': 'Push-Up'},
-              {'name': 'Dumbbell Row'},
-            ],
+            'notes': 'Felt strong',
           },
         ]);
       }
@@ -821,10 +819,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Upper Body Strength'), findsOneWidget);
+    expect(find.text('Completed workout'), findsOneWidget);
     expect(find.text('Dec 18, 2026'), findsOneWidget);
     expect(find.text('40 min'), findsOneWidget);
-    expect(find.text('2 exercises'), findsOneWidget);
+    expect(find.text('Upper Body Strength'), findsNothing);
+    expect(find.textContaining('exercise'), findsNothing);
   });
 
   testWidgets('WorkoutHistoryScreen shows empty state when no logs exist', (
@@ -847,6 +846,40 @@ void main() {
     expect(find.text('No completed workouts yet'), findsOneWidget);
   });
 
+  testWidgets(
+    'WorkoutHistoryScreen handles null and missing optional log fields',
+    (WidgetTester tester) async {
+      final api = _apiWith((request) async {
+        if (request.url.path == '/api/logs') {
+          return _successResponse([
+            {
+              'id': 3,
+              'user_id': 7,
+              'plan_session_id': null,
+              'logged_at': null,
+              'duration_minutes': null,
+              'notes': null,
+            },
+            {'id': 4, 'user_id': 7, 'plan_session_id': null},
+          ]);
+        }
+        return _successResponse(null, statusCode: 404);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WorkoutHistoryScreen(api: api, token: 'test-token'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Completed workout'), findsNWidgets(2));
+      expect(find.byIcon(Icons.schedule_rounded), findsNothing);
+      expect(find.textContaining('Dec '), findsNothing);
+      expect(find.textContaining('min'), findsNothing);
+    },
+  );
+
   testWidgets('WorkoutHistoryScreen shows error state and retries', (
     WidgetTester tester,
   ) async {
@@ -863,8 +896,11 @@ void main() {
       return _successResponse([
         {
           'id': 2,
-          'workout_name': 'Leg Day',
-          'completed_at': '2026-12-19T08:00:00Z',
+          'user_id': 7,
+          'plan_session_id': null,
+          'logged_at': '2026-12-19T08:00:00Z',
+          'duration_minutes': 35,
+          'notes': null,
         },
       ]);
     });
@@ -880,7 +916,9 @@ void main() {
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Leg Day'), findsOneWidget);
+    expect(find.text('Completed workout'), findsOneWidget);
+    expect(find.text('Dec 19, 2026'), findsOneWidget);
+    expect(find.text('35 min'), findsOneWidget);
   });
 
   testWidgets('Progress quick-access card navigates to WorkoutHistoryScreen', (
