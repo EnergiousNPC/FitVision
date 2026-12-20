@@ -1,3 +1,4 @@
+
 """
 app/__init__.py — Application factory.
 
@@ -23,22 +24,62 @@ def create_app(env: str = None) -> Flask:
     """
     app = Flask(__name__)
 
-    # ── Select configuration ────────────────────────────────────────────────
+    # Select configuration
     env = env or os.environ.get("FLASK_ENV", "development")
     config_class = config_map.get(env, DevelopmentConfig)
     app.config.from_object(config_class)
 
-    # ── Initialise extensions ───────────────────────────────────────────────
+    # Validate production environment variables
+    if env == "production":
+        required_settings = [
+            "DATABASE_URL",
+            "SECRET_KEY",
+            "JWT_SECRET_KEY",
+        ]
+
+        missing_settings = [
+            setting
+            for setting in required_settings
+            if not os.environ.get(setting)
+        ]
+
+        if missing_settings:
+            raise RuntimeError(
+                f"Missing production settings: {', '.join(missing_settings)}"
+            )
+
+        weak_settings = [
+            setting
+            for setting in ("SECRET_KEY", "JWT_SECRET_KEY")
+            if len(os.environ.get(setting, "")) < 32
+        ]
+
+        if weak_settings:
+            raise RuntimeError(
+                "Production secrets must be at least 32 characters: "
+                f"{', '.join(weak_settings)}"
+            )
+
+    # Initialise extensions
     db.init_app(app)
     migrate.init_app(app, db)
     jwt.init_app(app)
-    # Allow all origins in dev; restrict in production.
-    cors.init_app(app, resources={r"/api/*": {"origins": "*"}})
 
-    # ── Ensure upload folder exists ─────────────────────────────────────────
-    os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+    cors.init_app(
+        app,
+        resources={r"/api/*": {"origins": "*"}}
+    )
 
-    # ── Register blueprints ─────────────────────────────────────────────────
+    # Configure upload folder
+    upload_folder = app.config["UPLOAD_FOLDER"]
+
+    if env == "production":
+        upload_folder = "/tmp/uploads"
+        app.config["UPLOAD_FOLDER"] = upload_folder
+
+    os.makedirs(upload_folder, exist_ok=True)
+
+    # Register blueprints
     from .routes.auth import auth_bp
     from .routes.profile import profile_bp
     from .routes.exercises import exercises_bp
@@ -51,7 +92,7 @@ def create_app(env: str = None) -> Flask:
     app.register_blueprint(plans_bp, url_prefix="/api/plans")
     app.register_blueprint(logs_bp, url_prefix="/api/logs")
 
-    # ── Health-check endpoint ───────────────────────────────────────────────
+    # Health-check endpoint
     @app.route("/api/health")
     def health():
         return {"status": "ok", "app": "FitVision AI"}
