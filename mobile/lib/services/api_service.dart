@@ -184,6 +184,29 @@ class ApiService {
     return data;
   }
 
+  Future<List<Map<String, dynamic>>> getWorkoutLogs(String token) async {
+    final data = await _request('GET', '/logs', token: token);
+    if (data is! List) {
+      throw const ApiException('The workout log list response was invalid.');
+    }
+    final logs = <Map<String, dynamic>>[];
+    for (final item in data) {
+      if (item is! Map<String, dynamic> || !_isWorkoutLogSummary(item)) {
+        throw const ApiException('The workout log list response was invalid.');
+      }
+      logs.add(item);
+    }
+    return logs;
+  }
+
+  Future<Map<String, dynamic>> getWorkoutLog(String token, int logId) async {
+    final data = await _request('GET', '/logs/$logId', token: token);
+    if (data is! Map<String, dynamic> || !_isDetailedWorkoutLog(data)) {
+      throw const ApiException('The workout log response was invalid.');
+    }
+    return data;
+  }
+
   Future<List<Exercise>> getExercises(
     String token, {
     String? muscle,
@@ -265,6 +288,45 @@ class ApiService {
       token: data['access_token'] as String,
       username: username is String && username.isNotEmpty ? username : 'there',
     );
+  }
+
+  bool _isWorkoutLogSummary(Map<String, dynamic> value) {
+    return value['id'] is int &&
+        value['user_id'] is int &&
+        value.containsKey('plan_session_id') &&
+        (value['plan_session_id'] == null || value['plan_session_id'] is int) &&
+        value.containsKey('logged_at') &&
+        (value['logged_at'] == null || value['logged_at'] is String) &&
+        value.containsKey('duration_minutes') &&
+        (value['duration_minutes'] == null ||
+            value['duration_minutes'] is int) &&
+        value.containsKey('notes') &&
+        (value['notes'] == null || value['notes'] is String);
+  }
+
+  bool _isDetailedWorkoutLog(Map<String, dynamic> value) {
+    if (!_isWorkoutLogSummary(value)) return false;
+    final sets = value['sets'];
+    if (sets is! List) return false;
+    return sets.every(_isWorkoutLogSet);
+  }
+
+  bool _isWorkoutLogSet(Object? value) {
+    if (value is! Map<String, dynamic>) return false;
+    return value['id'] is int &&
+        value['exercise_id'] is int &&
+        value.containsKey('exercise_name') &&
+        (value['exercise_name'] == null || value['exercise_name'] is String) &&
+        value['set_number'] is int &&
+        value.containsKey('reps_completed') &&
+        (value['reps_completed'] == null || value['reps_completed'] is int) &&
+        value.containsKey('weight_kg') &&
+        (value['weight_kg'] == null || value['weight_kg'] is num) &&
+        value.containsKey('duration_seconds') &&
+        (value['duration_seconds'] == null ||
+            value['duration_seconds'] is int) &&
+        value.containsKey('rpe') &&
+        (value['rpe'] == null || value['rpe'] is int);
   }
 
   Future<Object?> _request(

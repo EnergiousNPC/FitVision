@@ -190,7 +190,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     try {
       final logs = await api.getWorkoutLogs(token);
       final logIds = logs.map((log) => log['id']).whereType<int>().toList();
-      final detailedLogs = await Future.wait(
+      final detailedLogs = await Future.wait<Map<String, dynamic>>(
         logIds.map((id) => api.getWorkoutLog(token, id)),
       );
       if (!mounted) return;

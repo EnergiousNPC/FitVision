@@ -793,6 +793,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     _planError!,
                     style: TextStyle(color: theme.colorScheme.error),
                   ),
+                  if (authenticated)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _isPlanLoading ? null : _loadLatestPlan,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Retry loading schedule'),
+                      ),
+                    ),
                 ],
                 if (_workoutPlan != null) ...[
                   const SizedBox(height: 20),

@@ -193,6 +193,8 @@ void main() {
         return successResponse([
           {
             'id': 1,
+            'user_id': 3,
+            'plan_session_id': null,
             'logged_at': '2026-12-20T10:00:00+00:00',
             'duration_minutes': 45,
             'notes': 'Updated',
@@ -202,10 +204,22 @@ void main() {
       if (request.url.path == '/api/logs/1') {
         return successResponse({
           'id': 1,
+          'user_id': 3,
+          'plan_session_id': null,
           'logged_at': '2026-12-20T10:00:00+00:00',
           'duration_minutes': 45,
+          'notes': 'Updated',
           'sets': [
-            {'exercise_name': 'Squat', 'reps_completed': 10, 'weight_kg': 80},
+            {
+              'id': 1,
+              'exercise_id': 5,
+              'exercise_name': 'Squat',
+              'set_number': 1,
+              'reps_completed': 10,
+              'weight_kg': 80,
+              'duration_seconds': null,
+              'rpe': null,
+            },
           ],
         });
       }
@@ -322,6 +336,8 @@ void main() {
         return successResponse([
           {
             'id': 7,
+            'user_id': 3,
+            'plan_session_id': null,
             'logged_at': '2026-12-20T10:00:00+00:00',
             'duration_minutes': 35,
             'notes': 'Felt strong',
@@ -331,12 +347,21 @@ void main() {
       if (request.url.path == '/api/logs/7') {
         return successResponse({
           'id': 7,
+          'user_id': 3,
+          'plan_session_id': null,
           'logged_at': '2026-12-20T10:00:00+00:00',
+          'duration_minutes': 35,
+          'notes': 'Felt strong',
           'sets': [
             {
+              'id': 1,
+              'exercise_id': 5,
               'exercise_name': 'Bench Press',
+              'set_number': 1,
               'reps_completed': 10,
               'weight_kg': 50.0,
+              'duration_seconds': null,
+              'rpe': null,
             },
           ],
         });
