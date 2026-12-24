@@ -1029,6 +1029,7 @@ void main() {
       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), '175');
       await tester.enterText(fields.at(1), '72');
+      await tester.ensureVisible(find.widgetWithText(FilterChip, 'Dumbbells'));
       await tester.tap(find.widgetWithText(FilterChip, 'Dumbbells'));
       await tester.ensureVisible(find.text('Save profile'));
       await tester.tap(find.text('Save profile'));
@@ -1043,6 +1044,7 @@ void main() {
 
       expect(requestPaths, [
         '/api/profile',
+        '/api/exercises/equipment',
         '/api/exercises/equipment',
         '/api/profile/equipment',
         '/api/profile',

@@ -29,7 +29,7 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
     'General Fitness',
   ];
   static const _experienceLevels = ['Beginner', 'Intermediate', 'Advanced'];
-  static const _equipmentOptions = [
+  static const _fallbackEquipmentOptions = [
     'Dumbbells',
     'Barbell',
     'Resistance Bands',
@@ -62,9 +62,12 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
   String _fitnessGoal = _fitnessGoals.first;
   String _experienceLevel = _experienceLevels.first;
   final Set<String> _selectedEquipment = {};
+  List<String> _catalogueEquipment = const ['No Equipment'];
   int _workoutDays = 3;
   int _sessionDuration = 45;
   bool _isLoading = true;
+  bool _isLoadingEquipment = false;
+  String? _equipmentLoadError;
   bool _isSaving = false;
 
   @override
@@ -163,6 +166,8 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
         await _saveProfilePreferences(preferences);
       }
 
+      await _loadEquipmentCatalogue(api, token);
+
       if (!mounted) {
         return;
       }
@@ -181,7 +186,51 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
       return;
     }
 
-    setState(() => _isLoading = false);
+    setState(() {
+      _catalogueEquipment = List<String>.from(_fallbackEquipmentOptions);
+      _isLoading = false;
+    });
+  }
+
+  Future<void> _loadEquipmentCatalogue(ApiService api, String token) async {
+    setState(() {
+      _isLoadingEquipment = true;
+      _equipmentLoadError = null;
+    });
+
+    try {
+      final items = await api.getEquipment(token);
+      if (!mounted) {
+        return;
+      }
+      final labels = <String>[];
+      for (final item in items) {
+        final rawName = item['name'];
+        if (rawName is String && rawName.trim().isNotEmpty) {
+          final name = rawName.trim();
+          final label = _serverEquipmentLabels[name] ?? name;
+          if (!labels.contains(label)) {
+            labels.add(label);
+          }
+        }
+      }
+      if (!labels.contains('No Equipment')) {
+        labels.add('No Equipment');
+      }
+      setState(() {
+        _catalogueEquipment = labels;
+        _isLoadingEquipment = false;
+      });
+    } on ApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _equipmentLoadError = error.message;
+        _catalogueEquipment = const ['No Equipment'];
+        _isLoadingEquipment = false;
+      });
+    }
   }
 
   void _loadLocalProfile({
@@ -427,13 +476,58 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
                           const SizedBox(height: 24),
                           _buildSectionTitle(context, 'Available equipment'),
                           const SizedBox(height: 10),
+                          if (_isLoadingEquipment)
+                            const Padding(
+                              padding: EdgeInsets.only(bottom: 8),
+                              child: LinearProgressIndicator(),
+                            )
+                          else if (_equipmentLoadError != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Could not load equipment catalogue: $_equipmentLoadError',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.error,
+                                          ),
+                                    ),
+                                  ),
+                                  if (widget.api != null &&
+                                      widget.token != null &&
+                                      widget.token!.trim().isNotEmpty)
+                                    TextButton(
+                                      onPressed: () => _loadEquipmentCatalogue(
+                                        widget.api!,
+                                        widget.token!,
+                                      ),
+                                      child: const Text('Retry'),
+                                    ),
+                                ],
+                              ),
+                            )
+                          else if (_catalogueEquipment.length <= 1 &&
+                              widget.api != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(
+                                'No equipment catalogue items available.',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
                           Wrap(
                             spacing: 8,
                             runSpacing: 4,
                             children: [
-                              ..._equipmentOptions,
+                              ..._catalogueEquipment,
                               ..._selectedEquipment.where(
-                                (item) => !_equipmentOptions.contains(item),
+                                (item) => !_catalogueEquipment.contains(item),
                               ),
                             ].map((equipment) {
                               final selected = _selectedEquipment.contains(
