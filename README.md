@@ -2,7 +2,7 @@
 
 FitVision is a university Software Engineering Lab project for personalized fitness workout planning and tracking. Its intended experience combines a Flutter mobile app with a Flask REST API and a MySQL database.
 
-> **Development status:** The backend currently contains API modules for several core workflows. The Flutter app is still the starter counter demo and is not yet connected to the backend. See [Development status](#development-status) for details.
+> **Development status:** FitVision has a Flutter interface for authentication, profile setup, exercise browsing, workout plans, workout completion, and progress history. The mobile app connects to the Flask API; see [Development status](#development-status) for remaining work.
 
 ## Technology and tools
 
@@ -17,24 +17,30 @@ FitVision is a university Software Engineering Lab project for personalized fitn
 
 ## Current functionality
 
-### Present in the backend code
+### Backend
 
 - User registration and login with JWT authentication.
-- Fitness profile fields for goals, experience level, and training days per week.
+- Fitness profiles with goals, experience level, training days, session duration, and equipment.
 - Equipment selection and an exercise catalogue with filters.
 - Rules-based workout plan generation using profile information, available equipment, and weekly training-day splits.
 - Saving and retrieving plans, plus recording completed workouts and retrieving workout logs.
-- Backend tests covering authentication, profile behavior, and workout-plan generation.
+- Database migrations and backend tests for authentication, profiles, exercise selection, and workout planning.
 
-These are backend/API capabilities; they are not yet available through a completed FitVision mobile interface.
+### Mobile app
+
+- Account registration and sign-in, fitness profile setup and synchronization,
+  plus authenticated saved-profile loading from `GET /api/profile` with JWT.
+  Backend values populate the form; saved local preferences are used when
+  there is no authenticated session or server loading fails.
+- Exercise library with muscle, difficulty, and equipment filters, plus exercise details.
+- Workout plan generation and viewing.
+- Workout session completion with per-set tracking, duration, and optional notes.
+- Progress dashboard with workout history, current-week and duration totals,
+  set-derived training volume, and per-exercise weight trends.
 
 ### Planned or incomplete
 
-- FitVision mobile screens and navigation (authentication, home, profile, exercises, workouts, and progress).
-- Connecting the Flutter app to the Flask API.
-- A finished end-to-end workflow for profile setup, plan generation, workout completion, and progress review.
-- Progress summaries or visualizations beyond retrieving workout logs.
-- A documented database schema initialization and migration workflow.
+- Persistent sign-in/session restoration and a sign-out flow.
 
 AI, computer vision, body analysis, and medical diagnosis are not included features.
 
@@ -72,8 +78,8 @@ FitVision/
 │   │   │   ├── progress/
 │   │   │   └── workouts/
 │   │   ├── services/
+│   │   ├── data/
 │   │   ├── utils/
-│   │   ├── widgets/
 │   │   └── main.dart
 │   ├── assets/
 │   │   ├── icons/
@@ -110,7 +116,12 @@ FitVision/
 
    Edit `.env` for your local MySQL database and secret values. The template values are examples, not production credentials. Do not commit `.env`.
 
-4. Ensure the MySQL database referenced by `DATABASE_URL` exists. Flask-Migrate is configured, but no migration files are currently checked into this repository; the database schema initialization process still needs to be established.
+4. Ensure the MySQL database referenced by `DATABASE_URL` exists, then apply the checked-in schema migration:
+
+   ```powershell
+   python -m flask --app run db upgrade
+   ```
+
 5. Start the development server from the `backend/` directory:
 
    ```powershell
@@ -139,11 +150,11 @@ To run the current Flutter widget test:
 flutter test
 ```
 
-At this stage, running the mobile app displays the starter counter screen; the FitVision screens and backend integration are still planned.
+The app starts at the sign-in screen. Configure `FITVISION_API_URL` at build time if the API is not reachable at the Android emulator default (`http://10.0.2.2:5000/api`).
 
 ## Development status
 
-FitVision is under active development as a student lab project. The Flask backend and its tests provide an initial foundation for authentication, profiles, exercise selection, rule-based plan generation, and workout logging. The Flutter project structure exists, but its entry point remains the default counter example. Mobile implementation, API integration, database schema setup, and end-to-end verification remain outstanding.
+FitVision is under active development as a student lab project. The Flutter app uses the Flask API for account access, profile sync, exercise browsing, plan generation, workout logging, and progress analysis. Remaining work includes secure persistent authentication, a sign-out flow, and end-to-end validation against a configured MySQL deployment.
 
 ## Team
 

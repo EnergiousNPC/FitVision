@@ -1,17 +1,30 @@
-# fitvision
+# FitVision mobile app
 
-A new Flutter project.
+The Flutter app provides account access, fitness profile setup, exercise
+browsing, workout planning and completion, and progress history.
 
-## Getting Started
+## Run
 
-This project is a starting point for a Flutter application.
+Install Flutter, then run these commands from this directory:
 
-A few resources to get you started if this is your first Flutter project:
+```powershell
+flutter pub get
+flutter run
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+By default, the app connects to `http://10.0.2.2:5000/api`, the Android
+emulator address for a Flask API running on the development machine. Override
+it for another device or host with a Dart define:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```powershell
+flutter run --dart-define=FITVISION_API_URL=http://localhost:5000/api
+```
+
+Start and configure the backend before signing in. See the repository
+[README](../README.md) for backend setup and database migrations.
+
+## Test
+
+```powershell
+flutter test
+```

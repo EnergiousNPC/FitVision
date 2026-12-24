@@ -22,7 +22,12 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
   final _heightController = TextEditingController();
   final _weightController = TextEditingController();
 
-  static const _fitnessGoals = ['Muscle Gain', 'Fat Loss', 'General Fitness'];
+  static const _fitnessGoals = [
+    'Muscle Gain',
+    'Fat Loss',
+    'Improve Endurance',
+    'General Fitness',
+  ];
   static const _experienceLevels = ['Beginner', 'Intermediate', 'Advanced'];
   static const _equipmentOptions = [
     'Dumbbells',
@@ -110,28 +115,148 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
     }
 
     setState(() {
-      _heightController.text = preferences.getString(_heightKey) ?? '';
-      _weightController.text = preferences.getString(_weightKey) ?? '';
-      _fitnessGoal = _fitnessGoals.contains(savedGoal)
-          ? savedGoal!
-          : _fitnessGoals.first;
-      _experienceLevel = _experienceLevels.contains(savedExperience)
-          ? savedExperience!
-          : _experienceLevels.first;
-      _selectedEquipment
-        ..clear()
-        ..addAll(equipment);
-      _workoutDays =
-          savedWorkoutDays != null &&
-              savedWorkoutDays >= 1 &&
-              savedWorkoutDays <= 7
-          ? savedWorkoutDays
-          : 3;
-      _sessionDuration = _sessionDurations.contains(savedSessionDuration)
-          ? savedSessionDuration!
-          : 45;
-      _isLoading = false;
+      _loadLocalProfile(
+        preferences: preferences,
+        savedGoal: savedGoal,
+        savedExperience: savedExperience,
+        equipment: equipment,
+        savedWorkoutDays: savedWorkoutDays,
+        savedSessionDuration: savedSessionDuration,
+      );
     });
+
+    final api = widget.api;
+    final token = widget.token;
+    if (api != null && token != null && token.trim().isNotEmpty) {
+      Map<String, dynamic>? profile;
+      ApiException? loadError;
+      try {
+        profile = await api.getFitnessProfile(token);
+      } on ApiException catch (error) {
+        loadError = error;
+      }
+
+      if (!mounted) {
+        return;
+      }
+
+      if (profile != null) {
+        final serverProfile = profile;
+        setState(() => _applyServerProfile(serverProfile));
+        await _saveProfilePreferences(preferences);
+      }
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() => _isLoading = false);
+      if (loadError != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not load your account profile. Showing saved preferences '
+              'on this device. ${loadError.message}',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    setState(() => _isLoading = false);
+  }
+
+  void _loadLocalProfile({
+    required SharedPreferences preferences,
+    required String? savedGoal,
+    required String? savedExperience,
+    required Set<String> equipment,
+    required int? savedWorkoutDays,
+    required int? savedSessionDuration,
+  }) {
+    _heightController.text = preferences.getString(_heightKey) ?? '';
+    _weightController.text = preferences.getString(_weightKey) ?? '';
+    _fitnessGoal = _fitnessGoals.contains(savedGoal)
+        ? savedGoal!
+        : _fitnessGoals.first;
+    _experienceLevel = _experienceLevels.contains(savedExperience)
+        ? savedExperience!
+        : _experienceLevels.first;
+    _selectedEquipment
+      ..clear()
+      ..addAll(equipment);
+    _workoutDays =
+        savedWorkoutDays != null &&
+            savedWorkoutDays >= 1 &&
+            savedWorkoutDays <= 7
+        ? savedWorkoutDays
+        : 3;
+    _sessionDuration = _sessionDurations.contains(savedSessionDuration)
+        ? savedSessionDuration!
+        : 45;
+  }
+
+  void _applyServerProfile(Map<String, dynamic> profile) {
+    final height = profile['height_cm'];
+    final weight = profile['weight_kg'];
+    if (profile.containsKey('height_cm')) {
+      _heightController.text = height is num ? height.toString() : '';
+    }
+    if (profile.containsKey('weight_kg')) {
+      _weightController.text = weight is num ? weight.toString() : '';
+    }
+
+    _fitnessGoal = switch (profile['goal']) {
+      'build_muscle' => 'Muscle Gain',
+      'lose_weight' => 'Fat Loss',
+      'improve_endurance' => 'Improve Endurance',
+      'maintain' => 'General Fitness',
+      _ => _fitnessGoal,
+    };
+    final experience = profile['experience_level'];
+    if (experience is String && experience.isNotEmpty) {
+      final label = experience[0].toUpperCase() + experience.substring(1);
+      if (_experienceLevels.contains(label)) {
+        _experienceLevel = label;
+      }
+    }
+
+    final equipmentLabels = <String, String>{
+      'Dumbbell': 'Dumbbells',
+      'Barbell': 'Barbell',
+      'Resistance Band': 'Resistance Bands',
+      'Pull-up Bar': 'Pull-up Bar',
+    };
+    final equipment = (profile['equipment'] as List)
+        .whereType<Map<String, dynamic>>()
+        .map((item) => equipmentLabels[item['name']])
+        .whereType<String>()
+        .toSet();
+    _selectedEquipment
+      ..clear()
+      ..addAll(equipment);
+
+    final days = profile['days_per_week'];
+    if (days is int && days >= 1 && days <= 7) {
+      _workoutDays = days;
+    }
+    final duration = profile['session_duration_minutes'];
+    if (_sessionDurations.contains(duration)) {
+      _sessionDuration = duration as int;
+    }
+  }
+
+  Future<void> _saveProfilePreferences(SharedPreferences preferences) async {
+    await Future.wait([
+      preferences.setString(_heightKey, _heightController.text),
+      preferences.setString(_weightKey, _weightController.text),
+      preferences.setString(_fitnessGoalKey, _fitnessGoal),
+      preferences.setString(_experienceLevelKey, _experienceLevel),
+      preferences.setStringList(_equipmentKey, _selectedEquipment.toList()),
+      preferences.setInt(_workoutDaysKey, _workoutDays),
+      preferences.setInt(_sessionDurationKey, _sessionDuration),
+    ]);
   }
 
   Future<void> _saveProfile() async {
@@ -168,6 +293,7 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
             'goal': switch (_fitnessGoal) {
               'Muscle Gain' => 'build_muscle',
               'Fat Loss' => 'lose_weight',
+              'Improve Endurance' => 'improve_endurance',
               _ => 'maintain',
             },
             'experience_level': _experienceLevel.toLowerCase(),

@@ -67,6 +67,14 @@ class ApiService {
     return _authSession(data);
   }
 
+  Future<Map<String, dynamic>> getFitnessProfile(String token) async {
+    final data = await _request('GET', '/profile', token: token);
+    if (data is! Map<String, dynamic> || !_isFitnessProfile(data)) {
+      throw const ApiException('The fitness profile response was invalid.');
+    }
+    return data;
+  }
+
   Future<void> saveFitnessProfile({
     required String token,
     required Map<String, Object?> profile,
@@ -293,14 +301,10 @@ class ApiService {
   bool _isWorkoutLogSummary(Map<String, dynamic> value) {
     return value['id'] is int &&
         value['user_id'] is int &&
-        value.containsKey('plan_session_id') &&
         (value['plan_session_id'] == null || value['plan_session_id'] is int) &&
-        value.containsKey('logged_at') &&
         (value['logged_at'] == null || value['logged_at'] is String) &&
-        value.containsKey('duration_minutes') &&
         (value['duration_minutes'] == null ||
             value['duration_minutes'] is int) &&
-        value.containsKey('notes') &&
         (value['notes'] == null || value['notes'] is String);
   }
 
@@ -309,6 +313,36 @@ class ApiService {
     final sets = value['sets'];
     if (sets is! List) return false;
     return sets.every(_isWorkoutLogSet);
+  }
+
+  bool _isFitnessProfile(Map<String, dynamic> value) {
+    final equipment = value['equipment'];
+    return value['id'] is int &&
+        value['user_id'] is int &&
+        value.containsKey('height_cm') &&
+        (value['height_cm'] == null || value['height_cm'] is num) &&
+        value.containsKey('weight_kg') &&
+        (value['weight_kg'] == null || value['weight_kg'] is num) &&
+        value.containsKey('goal') &&
+        (value['goal'] == null || value['goal'] is String) &&
+        value.containsKey('experience_level') &&
+        (value['experience_level'] == null ||
+            value['experience_level'] is String) &&
+        value.containsKey('days_per_week') &&
+        (value['days_per_week'] == null || value['days_per_week'] is int) &&
+        value.containsKey('session_duration_minutes') &&
+        (value['session_duration_minutes'] == null ||
+            value['session_duration_minutes'] is int) &&
+        value.containsKey('updated_at') &&
+        (value['updated_at'] == null || value['updated_at'] is String) &&
+        equipment is List &&
+        equipment.every(
+          (item) =>
+              item is Map<String, dynamic> &&
+              item['id'] is int &&
+              item['name'] is String &&
+              (item['description'] == null || item['description'] is String),
+        );
   }
 
   bool _isWorkoutLogSet(Object? value) {
