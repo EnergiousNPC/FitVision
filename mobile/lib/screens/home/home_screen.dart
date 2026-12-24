@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../profile/fitness_profile_screen.dart';
 import '../exercises/exercise_library_screen.dart';
+import '../progress/workout_history_screen.dart';
 import '../workouts/day_workout_screen.dart';
 import '../../utils/app_colors.dart';
 import '../../services/api_service.dart';
@@ -141,19 +142,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openProgress() {
-    setState(() {
-      _selectedDestination = 0;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final context = _weeklyActivityKey.currentContext;
-      if (context != null) {
-        Scrollable.ensureVisible(
-          context,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-        );
-      }
-    });
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) =>
+            WorkoutHistoryScreen(api: widget.api, token: widget.token),
+      ),
+    );
   }
 
   Future<void> _handleBackPress() async {
