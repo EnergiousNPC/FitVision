@@ -218,4 +218,59 @@ void main() {
     expect(find.text('Schedule service unavailable.'), findsNothing);
     expect(find.textContaining('No saved weekly plan yet.'), findsOneWidget);
   });
+
+  testWidgets(
+    'Monday-Sunday mapping starts the right day and clarifies recurring plan',
+    (WidgetTester tester) async {
+      Map<String, dynamic>? startedSession;
+      final mondaySession = {
+        ..._session(dayNumber: 1, focus: 'Upper Body'),
+        'id': 101,
+      };
+      final sundaySession = {
+        ..._session(dayNumber: 7, focus: 'Active Recovery'),
+        'id': 107,
+      };
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: WeeklyWorkoutSchedule(
+                planName: 'Weekly Plan',
+                sessions: [mondaySession, sundaySession],
+                onStartWorkout: (session) => startedSession = session,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.textContaining('not date-specific appointments'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('schedule-day-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Upper Body'), findsOneWidget);
+      await tester.tap(find.text('Start Workout'));
+      expect(startedSession?['id'], 101);
+      expect(startedSession?['day_number'], 1);
+
+      await tester.tap(find.byKey(const ValueKey('schedule-day-3')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Rest day — no recurring workout scheduled for Wednesdays.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('schedule-day-7')));
+      await tester.pumpAndSettle();
+      expect(find.text('Active Recovery'), findsOneWidget);
+      await tester.tap(find.text('Start Workout'));
+      expect(startedSession?['id'], 107);
+      expect(startedSession?['day_number'], 7);
+    },
+  );
 }

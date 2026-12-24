@@ -159,8 +159,11 @@ class ProgressScreen extends StatefulWidget {
 }
 
 class _ProgressScreenState extends State<ProgressScreen> {
+  static const int _detailBatchSize = 5;
+
   List<Map<String, dynamic>> _logs = [];
   List<Map<String, dynamic>> _detailedLogs = [];
+  int _failedDetailCount = 0;
   bool _isLoading = true;
   String? _error;
 
@@ -173,7 +176,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
   Future<void> _loadLogs() async {
     final api = widget.api;
     final token = widget.token;
-    if (api == null || token == null) {
+    if (api == null || token == null || token.trim().isEmpty) {
       if (mounted) {
         setState(() {
           _isLoading = false;
@@ -186,23 +189,62 @@ class _ProgressScreenState extends State<ProgressScreen> {
     setState(() {
       _isLoading = true;
       _error = null;
+      _failedDetailCount = 0;
     });
     try {
       final logs = await api.getWorkoutLogs(token);
-      final logIds = logs.map((log) => log['id']).whereType<int>().toList();
-      final detailedLogs = await Future.wait<Map<String, dynamic>>(
-        logIds.map((id) => api.getWorkoutLog(token, id)),
-      );
+      final detailedLogs = <Map<String, dynamic>>[];
+      final idsToFetch = <int>[];
+      final seenIds = <int>{};
+
+      for (final log in logs) {
+        // Reuse inline sets when the API already includes them.
+        if (log['sets'] is List) {
+          detailedLogs.add(log);
+          continue;
+        }
+        final id = log['id'];
+        if (id is int && seenIds.add(id)) {
+          idsToFetch.add(id);
+        }
+      }
+
+      var failedDetailCount = 0;
+      for (var i = 0; i < idsToFetch.length; i += _detailBatchSize) {
+        final end = i + _detailBatchSize > idsToFetch.length
+            ? idsToFetch.length
+            : i + _detailBatchSize;
+        final batch = idsToFetch.sublist(i, end);
+        final results = await Future.wait<Map<String, dynamic>?>(
+          batch.map((id) async {
+            try {
+              return await api.getWorkoutLog(token, id);
+            } on ApiException {
+              return null;
+            }
+          }),
+        );
+        for (final result in results) {
+          if (result != null) {
+            detailedLogs.add(result);
+          } else {
+            failedDetailCount++;
+          }
+        }
+      }
+
       if (!mounted) return;
       setState(() {
         _logs = logs;
         _detailedLogs = detailedLogs;
+        _failedDetailCount = failedDetailCount;
         _isLoading = false;
       });
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
         _error = error.message;
+        _failedDetailCount = 0;
         _isLoading = false;
       });
     }
@@ -232,7 +274,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'A record of the workouts you have completed.',
+              'Track completed workouts, lifted training volume, and '
+              'exercise lifting-weight progression.',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 20),
@@ -254,6 +297,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
                       ),
               )
             else ...[
+              if (_failedDetailCount > 0) ...[
+                _buildPartialLoadNotice(context),
+                const SizedBox(height: 16),
+              ],
               Wrap(
                 spacing: 12,
                 runSpacing: 12,
@@ -301,25 +348,34 @@ class _ProgressScreenState extends State<ProgressScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Sum of reps completed x weight used. Bodyweight sets '
-                '(weight 0) and missing or invalid values count as 0. '
-                'This does not include bodyweight resistance.',
+                'Sum of reps completed x lifted weight used (kg). Bodyweight '
+                'sets (0 kg) and missing or invalid values count as 0. '
+                'This measures lifted load, not body weight.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 20),
               Text(
-                'Exercise weight progression',
+                'Exercise lifting-weight progression',
                 style: Theme.of(
                   context,
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Heaviest lifted weight recorded per exercise in each workout. '
+                'This does not track body weight.',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
               if (trends.isEmpty)
                 _buildMessage(
                   context,
                   icon: Icons.show_chart,
-                  message:
-                      'Record weighted sets to see exercise-specific trends.',
+                  message: _failedDetailCount > 0
+                      ? 'Some workout details could not be loaded. Try again '
+                            'to view exercise lifting-weight trends.'
+                      : 'Record weighted sets to see exercise lifting-weight '
+                            'trends.',
                 )
               else
                 for (final entry in trends.entries)
@@ -341,6 +397,41 @@ class _ProgressScreenState extends State<ProgressScreen> {
               else
                 for (final log in _logs) _buildLogTile(context, log),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPartialLoadNotice(BuildContext context) {
+    final theme = Theme.of(context);
+    final label = _failedDetailCount == 1
+        ? '1 workout'
+        : '$_failedDetailCount workouts';
+    return Card(
+      color: theme.colorScheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: [
+            Icon(
+              Icons.warning_amber_rounded,
+              color: theme.colorScheme.onErrorContainer,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Details could not be loaded for $label. Training volume '
+                'and lifting-weight trends may be incomplete.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onErrorContainer,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: _loadLogs,
+              child: const Text('Retry'),
+            ),
           ],
         ),
       ),
@@ -459,6 +550,7 @@ class _WeightTrendCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
+              'Latest lifted: ${_formatWeight(latest)} kg · '
               '${_formatTrendDate(points.first.date)} - '
               '${_formatTrendDate(points.last.date)}',
               style: Theme.of(context).textTheme.bodySmall,
@@ -467,6 +559,13 @@ class _WeightTrendCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _formatWeight(double weight) {
+    if (weight == weight.roundToDouble()) {
+      return weight.toInt().toString();
+    }
+    return weight.toStringAsFixed(1);
   }
 
   String _formatTrendDate(DateTime date) {

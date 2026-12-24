@@ -385,5 +385,136 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('35 minutes · Felt strong'), findsOneWidget);
+    expect(find.text('Exercise lifting-weight progression'), findsOneWidget);
+    expect(find.textContaining('does not track body weight'), findsOneWidget);
+  });
+
+  testWidgets('one failed workout detail does not break progress dashboard', (
+    tester,
+  ) async {
+    final api = apiWith((request) async {
+      if (request.url.path == '/api/logs') {
+        return successResponse([
+          {
+            'id': 1,
+            'user_id': 3,
+            'plan_session_id': null,
+            'logged_at': '2026-12-20T10:00:00+00:00',
+            'duration_minutes': 40,
+            'notes': 'Good session',
+          },
+          {
+            'id': 2,
+            'user_id': 3,
+            'plan_session_id': null,
+            'logged_at': '2026-12-19T10:00:00+00:00',
+            'duration_minutes': 30,
+            'notes': 'Detail fails',
+          },
+        ]);
+      }
+      if (request.url.path == '/api/logs/1') {
+        return successResponse({
+          'id': 1,
+          'user_id': 3,
+          'plan_session_id': null,
+          'logged_at': '2026-12-20T10:00:00+00:00',
+          'duration_minutes': 40,
+          'notes': 'Good session',
+          'sets': [
+            {
+              'id': 10,
+              'exercise_id': 5,
+              'exercise_name': 'Overhead Press',
+              'set_number': 1,
+              'reps_completed': 8,
+              'weight_kg': 40.0,
+              'duration_seconds': null,
+              'rpe': null,
+            },
+          ],
+        });
+      }
+      if (request.url.path == '/api/logs/2') {
+        return http.Response(
+          jsonEncode({'success': false, 'error': 'Temporary error'}),
+          503,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return successResponse(null);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProgressScreen(api: api, token: 'test-token'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Details could not be loaded for 1 workout.'),
+      findsOneWidget,
+    );
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('320 kg'), findsOneWidget);
+    expect(find.text('70'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Overhead Press'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Overhead Press'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('30 minutes · Detail fails'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('30 minutes · Detail fails'), findsOneWidget);
+  });
+
+  testWidgets('inline sets avoid redundant detail API requests', (tester) async {
+    var detailRequests = 0;
+    final api = apiWith((request) async {
+      if (request.url.path == '/api/logs') {
+        return successResponse([
+          {
+            'id': 1,
+            'user_id': 3,
+            'plan_session_id': null,
+            'logged_at': '2026-12-20T10:00:00+00:00',
+            'duration_minutes': 25,
+            'notes': 'Inline sets',
+            'sets': [
+              {
+                'id': 1,
+                'exercise_id': 2,
+                'exercise_name': 'Barbell Row',
+                'set_number': 1,
+                'reps_completed': 10,
+                'weight_kg': 60.0,
+                'duration_seconds': null,
+                'rpe': null,
+              },
+            ],
+          },
+        ]);
+      }
+      if (request.url.path.startsWith('/api/logs/')) {
+        detailRequests++;
+      }
+      return successResponse(null);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProgressScreen(api: api, token: 'test-token'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(detailRequests, 0);
+    expect(find.text('600 kg'), findsOneWidget);
+    expect(find.text('Barbell Row'), findsOneWidget);
   });
 }

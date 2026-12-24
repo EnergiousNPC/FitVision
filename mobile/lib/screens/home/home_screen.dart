@@ -607,8 +607,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Browse your Monday-to-Sunday training schedule. '
-                    'Workout days repeat each week.',
+                    'Browse your recurring Monday–Sunday training plan. '
+                    'Sessions repeat every week and are not date-specific '
+                    'appointments.',
                     style: theme.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 18),

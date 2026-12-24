@@ -222,6 +222,10 @@ void main() {
     expect(find.widgetWithText(FilterChip, 'Barbell'), findsOneWidget);
     expect(find.widgetWithText(FilterChip, 'Resistance Bands'), findsOneWidget);
     expect(find.widgetWithText(FilterChip, 'Pull-up Bar'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Bench'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Kettlebell'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Cable Machine'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Treadmill'), findsOneWidget);
     expect(find.widgetWithText(FilterChip, 'No Equipment'), findsOneWidget);
   });
 

@@ -106,6 +106,10 @@ class ApiService {
       'Barbell': 'Barbell',
       'Resistance Bands': 'Resistance Band',
       'Pull-up Bar': 'Pull-up Bar',
+      'Bench': 'Bench',
+      'Kettlebell': 'Kettlebell',
+      'Cable Machine': 'Cable Machine',
+      'Treadmill': 'Treadmill',
     };
     final equipmentIds = <int>[];
     for (final label in equipmentLabels) {
@@ -113,17 +117,17 @@ class ApiService {
         continue;
       }
 
-      final catalogueName = equipmentNames[label];
-      final equipmentId = catalogueName == null
-          ? null
-          : idsByName[catalogueName];
+      final catalogueName = equipmentNames[label] ?? label;
+      final equipmentId = idsByName[catalogueName];
       if (equipmentId == null) {
         throw ApiException(
           '"$label" is not currently supported by the backend equipment '
           'catalogue. Choose a listed equipment type to sync this profile.',
         );
       }
-      equipmentIds.add(equipmentId);
+      if (!equipmentIds.contains(equipmentId)) {
+        equipmentIds.add(equipmentId);
+      }
     }
 
     await _request(

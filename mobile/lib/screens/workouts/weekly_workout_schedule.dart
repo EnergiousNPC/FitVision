@@ -110,6 +110,17 @@ class _WeeklyWorkoutScheduleState extends State<WeeklyWorkoutSchedule> {
             context,
           ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
         ),
+        const SizedBox(height: 4),
+        Text(
+          'Recurring weekly workout · repeats every '
+          '${_weekdayNames[_selectedDate.weekday - 1]} '
+          '(not a date-specific appointment)',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: 0.7),
+          ),
+        ),
         const SizedBox(height: 8),
         if (_selectedDaySessions.isEmpty)
           _buildRestDay(context)
@@ -224,6 +235,14 @@ class _WeeklyWorkoutScheduleState extends State<WeeklyWorkoutSchedule> {
                 );
               }),
             ),
+            const SizedBox(height: 8),
+            Text(
+              'Repeating Monday–Sunday workout plan · not date-specific appointments',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+              ),
+            ),
           ],
         ),
       ),
@@ -334,8 +353,8 @@ class _WeeklyWorkoutScheduleState extends State<WeeklyWorkoutSchedule> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'No workout scheduled for '
-                '${_weekdayNames[_selectedDate.weekday - 1]}.',
+                'Rest day — no recurring workout scheduled for '
+                '${_weekdayNames[_selectedDate.weekday - 1]}s.',
               ),
             ),
           ],

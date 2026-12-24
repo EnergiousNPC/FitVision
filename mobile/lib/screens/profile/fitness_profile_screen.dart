@@ -34,8 +34,22 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
     'Barbell',
     'Resistance Bands',
     'Pull-up Bar',
+    'Bench',
+    'Kettlebell',
+    'Cable Machine',
+    'Treadmill',
     'No Equipment',
   ];
+  static const _serverEquipmentLabels = <String, String>{
+    'Dumbbell': 'Dumbbells',
+    'Barbell': 'Barbell',
+    'Resistance Band': 'Resistance Bands',
+    'Pull-up Bar': 'Pull-up Bar',
+    'Bench': 'Bench',
+    'Kettlebell': 'Kettlebell',
+    'Cable Machine': 'Cable Machine',
+    'Treadmill': 'Treadmill',
+  };
   static const _sessionDurations = [15, 30, 45, 60, 90];
   static const _heightKey = 'fitness_profile_height';
   static const _weightKey = 'fitness_profile_weight';
@@ -102,7 +116,10 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
     final savedEquipment = preferences.getStringList(_equipmentKey) ?? [];
     final savedWorkoutDays = preferences.getInt(_workoutDaysKey);
     final savedSessionDuration = preferences.getInt(_sessionDurationKey);
-    final equipment = savedEquipment.where(_equipmentOptions.contains).toSet();
+    final equipment = savedEquipment
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty)
+        .toSet();
 
     if (equipment.contains('No Equipment')) {
       equipment
@@ -222,20 +239,31 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
       }
     }
 
-    final equipmentLabels = <String, String>{
-      'Dumbbell': 'Dumbbells',
-      'Barbell': 'Barbell',
-      'Resistance Band': 'Resistance Bands',
-      'Pull-up Bar': 'Pull-up Bar',
-    };
-    final equipment = (profile['equipment'] as List)
-        .whereType<Map<String, dynamic>>()
-        .map((item) => equipmentLabels[item['name']])
-        .whereType<String>()
-        .toSet();
-    _selectedEquipment
-      ..clear()
-      ..addAll(equipment);
+    final rawEquipment = profile['equipment'];
+    if (rawEquipment is List) {
+      final equipment = <String>{};
+      var hasMalformedItem = false;
+      for (final item in rawEquipment) {
+        if (item is Map) {
+          final rawName = item['name'];
+          if (rawName is String && rawName.trim().isNotEmpty) {
+            final name = rawName.trim();
+            equipment.add(_serverEquipmentLabels[name] ?? name);
+          } else {
+            hasMalformedItem = true;
+          }
+        } else {
+          hasMalformedItem = true;
+        }
+      }
+      // Replace the current selection when the server provided valid items,
+      // or explicitly returned an empty list with no malformed entries.
+      if (equipment.isNotEmpty || (rawEquipment.isEmpty && !hasMalformedItem)) {
+        _selectedEquipment
+          ..clear()
+          ..addAll(equipment);
+      }
+    }
 
     final days = profile['days_per_week'];
     if (days is int && days >= 1 && days <= 7) {
@@ -283,8 +311,9 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
 
     final api = widget.api;
     final token = widget.token;
+    final hasSession = api != null && token != null && token.trim().isNotEmpty;
     try {
-      if (api != null && token != null) {
+      if (hasSession) {
         await api.saveFitnessProfile(
           token: token,
           profile: {
@@ -308,7 +337,7 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              api != null && token != null
+              hasSession
                   ? 'Fitness profile saved and synced to your account.'
                   : 'Fitness profile saved on this device.',
             ),
@@ -401,7 +430,12 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
                           Wrap(
                             spacing: 8,
                             runSpacing: 4,
-                            children: _equipmentOptions.map((equipment) {
+                            children: [
+                              ..._equipmentOptions,
+                              ..._selectedEquipment.where(
+                                (item) => !_equipmentOptions.contains(item),
+                              ),
+                            ].map((equipment) {
                               final selected = _selectedEquipment.contains(
                                 equipment,
                               );

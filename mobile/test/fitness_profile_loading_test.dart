@@ -280,4 +280,161 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('profile editor maps and saves all 8 catalogue equipment types', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    const allCatalogueEquipment = [
+      {'id': 1, 'name': 'Barbell', 'description': 'Olympic barbell.'},
+      {'id': 2, 'name': 'Dumbbell', 'description': 'Adjustable dumbbells.'},
+      {'id': 3, 'name': 'Resistance Band', 'description': 'Resistance band.'},
+      {'id': 4, 'name': 'Pull-up Bar', 'description': 'Doorframe bar.'},
+      {'id': 5, 'name': 'Bench', 'description': 'Adjustable bench.'},
+      {'id': 6, 'name': 'Kettlebell', 'description': 'Cast-iron kettlebell.'},
+      {'id': 7, 'name': 'Cable Machine', 'description': 'Cable pulley machine.'},
+      {'id': 8, 'name': 'Treadmill', 'description': 'Motorised treadmill.'},
+    ];
+    List<int>? savedEquipmentIds;
+    final api = _apiWith((request) async {
+      if (request.method == 'GET' && request.url.path == '/api/profile') {
+        return _response({
+          'success': true,
+          'data': _profile(equipment: allCatalogueEquipment),
+        });
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/api/exercises/equipment') {
+        return _response({'success': true, 'data': allCatalogueEquipment});
+      }
+      if (request.method == 'PUT' &&
+          request.url.path == '/api/profile/equipment') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        savedEquipmentIds = List<int>.from(body['equipment_ids'] as List);
+        return _response({'success': true, 'data': allCatalogueEquipment});
+      }
+      if (request.method == 'PUT' && request.url.path == '/api/profile') {
+        return _response({'success': true, 'data': jsonDecode(request.body)});
+      }
+      return _response({'success': false, 'error': 'Unexpected'}, statusCode: 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FitnessProfileScreen(api: api, token: 'jwt-token'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (final label in const [
+      'Dumbbells',
+      'Barbell',
+      'Resistance Bands',
+      'Pull-up Bar',
+      'Bench',
+      'Kettlebell',
+      'Cable Machine',
+      'Treadmill',
+    ]) {
+      expect(
+        tester.widget<FilterChip>(find.widgetWithText(FilterChip, label)).selected,
+        isTrue,
+        reason: '$label should be selected after loading all 8 equipment types',
+      );
+    }
+
+    await tester.ensureVisible(find.text('Save profile'));
+    await tester.tap(find.text('Save profile'));
+    await tester.pumpAndSettle();
+
+    expect(savedEquipmentIds, unorderedEquals([1, 2, 3, 4, 5, 6, 7, 8]));
+  });
+
+  testWidgets('profile editor preserves unmapped server equipment labels', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final api = _apiWith((request) async {
+      if (request.method == 'GET' && request.url.path == '/api/profile') {
+        return _response({
+          'success': true,
+          'data': _profile(
+            equipment: const [
+              {'id': 2, 'name': 'Dumbbell', 'description': 'Dumbbells.'},
+              {'id': 99, 'name': 'Rowing Machine', 'description': 'Rower.'},
+            ],
+          ),
+        });
+      }
+      return _response({'success': false, 'error': 'Unexpected'}, statusCode: 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FitnessProfileScreen(api: api, token: 'jwt-token'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<FilterChip>(find.widgetWithText(FilterChip, 'Dumbbells'))
+          .selected,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<FilterChip>(find.widgetWithText(FilterChip, 'Rowing Machine'))
+          .selected,
+      isTrue,
+    );
+  });
+
+  testWidgets(
+    'profile editor preserves local equipment when server equipment is malformed',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({
+        'fitness_profile_height': '175',
+        'fitness_profile_weight': '72',
+        'fitness_profile_equipment': ['Kettlebell', 'Bench'],
+      });
+      final api = _apiWith(
+        (request) async => _response({
+          'success': true,
+          'data': {
+            'id': 6,
+            'user_id': 3,
+            'height_cm': 175.0,
+            'weight_kg': 72.0,
+            'goal': 'maintain',
+            'experience_level': 'beginner',
+            'days_per_week': 3,
+            'session_duration_minutes': 45,
+            'updated_at': '2026-12-20T09:30:00+00:00',
+            'equipment': null,
+          },
+        }),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FitnessProfileScreen(api: api, token: 'jwt-token'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<FilterChip>(find.widgetWithText(FilterChip, 'Kettlebell'))
+            .selected,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<FilterChip>(find.widgetWithText(FilterChip, 'Bench'))
+            .selected,
+        isTrue,
+      );
+    },
+  );
 }
