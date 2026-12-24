@@ -22,15 +22,34 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
   final _heightController = TextEditingController();
   final _weightController = TextEditingController();
 
-  static const _fitnessGoals = ['Muscle Gain', 'Fat Loss', 'General Fitness'];
+  static const _fitnessGoals = [
+    'Muscle Gain',
+    'Fat Loss',
+    'Improve Endurance',
+    'General Fitness',
+  ];
   static const _experienceLevels = ['Beginner', 'Intermediate', 'Advanced'];
-  static const _equipmentOptions = [
+  static const _fallbackEquipmentOptions = [
     'Dumbbells',
     'Barbell',
     'Resistance Bands',
     'Pull-up Bar',
+    'Bench',
+    'Kettlebell',
+    'Cable Machine',
+    'Treadmill',
     'No Equipment',
   ];
+  static const _serverEquipmentLabels = <String, String>{
+    'Dumbbell': 'Dumbbells',
+    'Barbell': 'Barbell',
+    'Resistance Band': 'Resistance Bands',
+    'Pull-up Bar': 'Pull-up Bar',
+    'Bench': 'Bench',
+    'Kettlebell': 'Kettlebell',
+    'Cable Machine': 'Cable Machine',
+    'Treadmill': 'Treadmill',
+  };
   static const _sessionDurations = [15, 30, 45, 60, 90];
   static const _heightKey = 'fitness_profile_height';
   static const _weightKey = 'fitness_profile_weight';
@@ -43,9 +62,12 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
   String _fitnessGoal = _fitnessGoals.first;
   String _experienceLevel = _experienceLevels.first;
   final Set<String> _selectedEquipment = {};
+  List<String> _catalogueEquipment = const ['No Equipment'];
   int _workoutDays = 3;
   int _sessionDuration = 45;
   bool _isLoading = true;
+  bool _isLoadingEquipment = false;
+  String? _equipmentLoadError;
   bool _isSaving = false;
 
   @override
@@ -97,7 +119,10 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
     final savedEquipment = preferences.getStringList(_equipmentKey) ?? [];
     final savedWorkoutDays = preferences.getInt(_workoutDaysKey);
     final savedSessionDuration = preferences.getInt(_sessionDurationKey);
-    final equipment = savedEquipment.where(_equipmentOptions.contains).toSet();
+    final equipment = savedEquipment
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty)
+        .toSet();
 
     if (equipment.contains('No Equipment')) {
       equipment
@@ -110,28 +135,205 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
     }
 
     setState(() {
-      _heightController.text = preferences.getString(_heightKey) ?? '';
-      _weightController.text = preferences.getString(_weightKey) ?? '';
-      _fitnessGoal = _fitnessGoals.contains(savedGoal)
-          ? savedGoal!
-          : _fitnessGoals.first;
-      _experienceLevel = _experienceLevels.contains(savedExperience)
-          ? savedExperience!
-          : _experienceLevels.first;
-      _selectedEquipment
-        ..clear()
-        ..addAll(equipment);
-      _workoutDays =
-          savedWorkoutDays != null &&
-              savedWorkoutDays >= 1 &&
-              savedWorkoutDays <= 7
-          ? savedWorkoutDays
-          : 3;
-      _sessionDuration = _sessionDurations.contains(savedSessionDuration)
-          ? savedSessionDuration!
-          : 45;
+      _loadLocalProfile(
+        preferences: preferences,
+        savedGoal: savedGoal,
+        savedExperience: savedExperience,
+        equipment: equipment,
+        savedWorkoutDays: savedWorkoutDays,
+        savedSessionDuration: savedSessionDuration,
+      );
+    });
+
+    final api = widget.api;
+    final token = widget.token;
+    if (api != null && token != null && token.trim().isNotEmpty) {
+      Map<String, dynamic>? profile;
+      ApiException? loadError;
+      try {
+        profile = await api.getFitnessProfile(token);
+      } on ApiException catch (error) {
+        loadError = error;
+      }
+
+      if (!mounted) {
+        return;
+      }
+
+      if (profile != null) {
+        final serverProfile = profile;
+        setState(() => _applyServerProfile(serverProfile));
+        await _saveProfilePreferences(preferences);
+      }
+
+      await _loadEquipmentCatalogue(api, token);
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() => _isLoading = false);
+      if (loadError != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not load your account profile. Showing saved preferences '
+              'on this device. ${loadError.message}',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    setState(() {
+      _catalogueEquipment = List<String>.from(_fallbackEquipmentOptions);
       _isLoading = false;
     });
+  }
+
+  Future<void> _loadEquipmentCatalogue(ApiService api, String token) async {
+    setState(() {
+      _isLoadingEquipment = true;
+      _equipmentLoadError = null;
+    });
+
+    try {
+      final items = await api.getEquipment(token);
+      if (!mounted) {
+        return;
+      }
+      final labels = <String>[];
+      for (final item in items) {
+        final rawName = item['name'];
+        if (rawName is String && rawName.trim().isNotEmpty) {
+          final name = rawName.trim();
+          final label = _serverEquipmentLabels[name] ?? name;
+          if (!labels.contains(label)) {
+            labels.add(label);
+          }
+        }
+      }
+      if (!labels.contains('No Equipment')) {
+        labels.add('No Equipment');
+      }
+      setState(() {
+        _catalogueEquipment = labels;
+        _isLoadingEquipment = false;
+      });
+    } on ApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _equipmentLoadError = error.message;
+        _catalogueEquipment = const ['No Equipment'];
+        _isLoadingEquipment = false;
+      });
+    }
+  }
+
+  void _loadLocalProfile({
+    required SharedPreferences preferences,
+    required String? savedGoal,
+    required String? savedExperience,
+    required Set<String> equipment,
+    required int? savedWorkoutDays,
+    required int? savedSessionDuration,
+  }) {
+    _heightController.text = preferences.getString(_heightKey) ?? '';
+    _weightController.text = preferences.getString(_weightKey) ?? '';
+    _fitnessGoal = _fitnessGoals.contains(savedGoal)
+        ? savedGoal!
+        : _fitnessGoals.first;
+    _experienceLevel = _experienceLevels.contains(savedExperience)
+        ? savedExperience!
+        : _experienceLevels.first;
+    _selectedEquipment
+      ..clear()
+      ..addAll(equipment);
+    _workoutDays =
+        savedWorkoutDays != null &&
+            savedWorkoutDays >= 1 &&
+            savedWorkoutDays <= 7
+        ? savedWorkoutDays
+        : 3;
+    _sessionDuration = _sessionDurations.contains(savedSessionDuration)
+        ? savedSessionDuration!
+        : 45;
+  }
+
+  void _applyServerProfile(Map<String, dynamic> profile) {
+    final height = profile['height_cm'];
+    final weight = profile['weight_kg'];
+    if (profile.containsKey('height_cm')) {
+      _heightController.text = height is num ? height.toString() : '';
+    }
+    if (profile.containsKey('weight_kg')) {
+      _weightController.text = weight is num ? weight.toString() : '';
+    }
+
+    _fitnessGoal = switch (profile['goal']) {
+      'build_muscle' => 'Muscle Gain',
+      'lose_weight' => 'Fat Loss',
+      'improve_endurance' => 'Improve Endurance',
+      'maintain' => 'General Fitness',
+      _ => _fitnessGoal,
+    };
+    final experience = profile['experience_level'];
+    if (experience is String && experience.isNotEmpty) {
+      final label = experience[0].toUpperCase() + experience.substring(1);
+      if (_experienceLevels.contains(label)) {
+        _experienceLevel = label;
+      }
+    }
+
+    final rawEquipment = profile['equipment'];
+    if (rawEquipment is List) {
+      final equipment = <String>{};
+      var hasMalformedItem = false;
+      for (final item in rawEquipment) {
+        if (item is Map) {
+          final rawName = item['name'];
+          if (rawName is String && rawName.trim().isNotEmpty) {
+            final name = rawName.trim();
+            equipment.add(_serverEquipmentLabels[name] ?? name);
+          } else {
+            hasMalformedItem = true;
+          }
+        } else {
+          hasMalformedItem = true;
+        }
+      }
+      // Replace the current selection when the server provided valid items,
+      // or explicitly returned an empty list with no malformed entries.
+      if (equipment.isNotEmpty || (rawEquipment.isEmpty && !hasMalformedItem)) {
+        _selectedEquipment
+          ..clear()
+          ..addAll(equipment);
+      }
+    }
+
+    final days = profile['days_per_week'];
+    if (days is int && days >= 1 && days <= 7) {
+      _workoutDays = days;
+    }
+    final duration = profile['session_duration_minutes'];
+    if (_sessionDurations.contains(duration)) {
+      _sessionDuration = duration as int;
+    }
+  }
+
+  Future<void> _saveProfilePreferences(SharedPreferences preferences) async {
+    await Future.wait([
+      preferences.setString(_heightKey, _heightController.text),
+      preferences.setString(_weightKey, _weightController.text),
+      preferences.setString(_fitnessGoalKey, _fitnessGoal),
+      preferences.setString(_experienceLevelKey, _experienceLevel),
+      preferences.setStringList(_equipmentKey, _selectedEquipment.toList()),
+      preferences.setInt(_workoutDaysKey, _workoutDays),
+      preferences.setInt(_sessionDurationKey, _sessionDuration),
+    ]);
   }
 
   Future<void> _saveProfile() async {
@@ -158,8 +360,9 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
 
     final api = widget.api;
     final token = widget.token;
+    final hasSession = api != null && token != null && token.trim().isNotEmpty;
     try {
-      if (api != null && token != null) {
+      if (hasSession) {
         await api.saveFitnessProfile(
           token: token,
           profile: {
@@ -168,6 +371,7 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
             'goal': switch (_fitnessGoal) {
               'Muscle Gain' => 'build_muscle',
               'Fat Loss' => 'lose_weight',
+              'Improve Endurance' => 'improve_endurance',
               _ => 'maintain',
             },
             'experience_level': _experienceLevel.toLowerCase(),
@@ -182,7 +386,7 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              api != null && token != null
+              hasSession
                   ? 'Fitness profile saved and synced to your account.'
                   : 'Fitness profile saved on this device.',
             ),
@@ -272,10 +476,60 @@ class _FitnessProfileScreenState extends State<FitnessProfileScreen> {
                           const SizedBox(height: 24),
                           _buildSectionTitle(context, 'Available equipment'),
                           const SizedBox(height: 10),
+                          if (_isLoadingEquipment)
+                            const Padding(
+                              padding: EdgeInsets.only(bottom: 8),
+                              child: LinearProgressIndicator(),
+                            )
+                          else if (_equipmentLoadError != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Could not load equipment catalogue: $_equipmentLoadError',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.error,
+                                          ),
+                                    ),
+                                  ),
+                                  if (widget.api != null &&
+                                      widget.token != null &&
+                                      widget.token!.trim().isNotEmpty)
+                                    TextButton(
+                                      onPressed: () => _loadEquipmentCatalogue(
+                                        widget.api!,
+                                        widget.token!,
+                                      ),
+                                      child: const Text('Retry'),
+                                    ),
+                                ],
+                              ),
+                            )
+                          else if (_catalogueEquipment.length <= 1 &&
+                              widget.api != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(
+                                'No equipment catalogue items available.',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
                           Wrap(
                             spacing: 8,
                             runSpacing: 4,
-                            children: _equipmentOptions.map((equipment) {
+                            children: [
+                              ..._catalogueEquipment,
+                              ..._selectedEquipment.where(
+                                (item) => !_catalogueEquipment.contains(item),
+                              ),
+                            ].map((equipment) {
                               final selected = _selectedEquipment.contains(
                                 equipment,
                               );

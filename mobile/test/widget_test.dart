@@ -14,6 +14,9 @@ import 'package:fitvision/screens/exercises/exercise_detail_screen.dart';
 import 'package:fitvision/screens/home/home_screen.dart';
 import 'package:fitvision/screens/profile/fitness_profile_screen.dart';
 import 'package:fitvision/screens/progress/workout_history_screen.dart';
+import 'package:fitvision/screens/progress/progress_screen.dart';
+import 'package:fitvision/screens/workouts/day_workout_screen.dart';
+import 'package:fitvision/screens/workouts/workout_session_screen.dart';
 import 'package:fitvision/services/api_service.dart';
 
 http.Response _successResponse(Object? data, {int statusCode = 200}) {
@@ -101,8 +104,13 @@ void main() {
 
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.text('Good to see you, Alex'), findsOneWidget);
-    expect(find.text('Upper Body Strength'), findsOneWidget);
-    expect(find.text('3 of 5 workouts completed'), findsOneWidget);
+    expect(find.text('No workout plan yet'), findsOneWidget);
+    expect(
+      find.text(
+        'Workout history and session totals are available in Progress.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('dashboard fits a narrow viewport', (WidgetTester tester) async {
@@ -214,6 +222,10 @@ void main() {
     expect(find.widgetWithText(FilterChip, 'Barbell'), findsOneWidget);
     expect(find.widgetWithText(FilterChip, 'Resistance Bands'), findsOneWidget);
     expect(find.widgetWithText(FilterChip, 'Pull-up Bar'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Bench'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Kettlebell'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Cable Machine'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Treadmill'), findsOneWidget);
     expect(find.widgetWithText(FilterChip, 'No Equipment'), findsOneWidget);
   });
 
@@ -239,6 +251,20 @@ void main() {
     Map<String, dynamic>? syncedProfile;
     var syncedEquipmentIds = <int>[];
     final api = _apiWith((request) async {
+      if (request.method == 'GET' && request.url.path == '/api/profile') {
+        return _successResponse({
+          'id': 1,
+          'user_id': 1,
+          'height_cm': null,
+          'weight_kg': null,
+          'goal': null,
+          'experience_level': null,
+          'days_per_week': null,
+          'session_duration_minutes': null,
+          'updated_at': null,
+          'equipment': [],
+        });
+      }
       if (request.method == 'GET' &&
           request.url.path == '/api/exercises/equipment') {
         return _successResponse([
@@ -432,7 +458,7 @@ void main() {
     expect(find.text('Passwords do not match.'), findsOneWidget);
   });
 
-  testWidgets('workouts tab displays a generated weekly plan', (
+  testWidgets('weekly schedule opens day details and starts its workout', (
     WidgetTester tester,
   ) async {
     final api = _apiWith((request) async {
@@ -445,11 +471,16 @@ void main() {
           'name': 'Beginner General Fitness Plan',
           'sessions': [
             {
+              'id': 22,
               'day_number': 1,
               'focus': 'Full Body',
               'exercises': [
                 {
-                  'exercise': {'id': 1, 'name': 'Bodyweight Squat'},
+                  'exercise': {
+                    'id': 3,
+                    'name': 'Bodyweight Squat',
+                    'equipment': 'Bodyweight',
+                  },
                   'sets': 3,
                   'reps': 12,
                 },
@@ -478,15 +509,382 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Beginner General Fitness Plan'), findsOneWidget);
-    expect(find.text('DAY 1'), findsOneWidget);
-    expect(find.text('Full Body'), findsOneWidget);
-    await tester.tap(find.text('Full Body'));
+    expect(find.text('Weekly workout schedule'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('schedule-day-1')));
     await tester.pumpAndSettle();
+    expect(find.text('Beginner General Fitness Plan'), findsNWidgets(2));
+    expect(find.text('Full Body'), findsOneWidget);
     expect(find.text('Bodyweight Squat'), findsOneWidget);
     expect(find.text('3 sets x 12 reps'), findsOneWidget);
+    final startWorkout = find.text('Start Workout').first;
+    await tester.ensureVisible(startWorkout);
+    await tester.tap(startWorkout);
+    await tester.pumpAndSettle();
+    expect(find.byType(DayWorkoutScreen), findsOneWidget);
+    expect(find.text('Full Body'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Bodyweight Squat'));
     await tester.tap(find.text('Bodyweight Squat'));
     await tester.pumpAndSettle();
     expect(find.byType(ExerciseDetailScreen), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Start Workout'));
+    await tester.tap(find.text('Start Workout'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WorkoutSessionScreen), findsOneWidget);
+  });
+
+  testWidgets('completed workout sends per-set values to the log API', (
+    WidgetTester tester,
+  ) async {
+    http.Request? logRequest;
+    final api = _apiWith((request) async {
+      if (request.method == 'POST' && request.url.path == '/api/logs') {
+        logRequest = request;
+        return _successResponse({'id': 8});
+      }
+      return _successResponse(null, statusCode: 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () {
+                  Navigator.of(context).push<bool>(
+                    MaterialPageRoute<bool>(
+                      builder: (context) => WorkoutSessionScreen(
+                        api: api,
+                        token: 'test-token',
+                        session: {
+                          'id': 22,
+                          'focus': 'Full Body',
+                          'exercises': [
+                            {
+                              'exercise': {
+                                'id': 3,
+                                'name': 'Squat',
+                                'equipment': 'Barbell',
+                              },
+                              'sets': 2,
+                              'reps': 12,
+                            },
+                            {
+                              'exercise': {
+                                'id': 4,
+                                'name': 'Plank',
+                                'equipment': 'Bodyweight',
+                              },
+                              'sets': 1,
+                              'duration_seconds': 40,
+                            },
+                          ],
+                        },
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Open workout'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open workout'));
+    await tester.pumpAndSettle();
+    expect(find.text('Complete your workout'), findsOneWidget);
+
+    Future<void> enterField(String key, String value) async {
+      final field = find.byKey(ValueKey(key));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, value);
+    }
+
+    Future<void> completeSet(String key) async {
+      final checkbox = find.byKey(ValueKey(key));
+      await tester.scrollUntilVisible(
+        checkbox,
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(checkbox);
+    }
+
+    await completeSet('set-complete-0-0');
+    await enterField('set-reps-0-0', '10');
+    await enterField('set-weight-0-0', '20.5');
+    await enterField('set-reps-0-1', '8');
+    await enterField('set-weight-0-1', '22');
+
+    await completeSet('set-complete-0-1');
+    final timedSet = find.byKey(const ValueKey('set-complete-1-0'));
+    await tester.scrollUntilVisible(
+      timedSet,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await completeSet('set-complete-1-0');
+
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('set-weight-1-0')))
+          .controller!
+          .text,
+      '0',
+    );
+    await enterField('set-duration-1-0', '55');
+    await enterField('workout-duration-minutes', '42');
+    await enterField('workout-notes', 'Felt strong');
+
+    final finishButton = find.byKey(const ValueKey('workout-finish'));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      finishButton,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(finishButton);
+    await tester.pumpAndSettle();
+
+    expect(logRequest?.url.path, '/api/logs');
+    expect(logRequest?.headers['authorization'], 'Bearer test-token');
+    final payload = jsonDecode(logRequest!.body) as Map<String, dynamic>;
+    expect(payload['plan_session_id'], 22);
+    expect(payload['duration_minutes'], 42);
+    expect(payload['notes'], 'Felt strong');
+    expect(payload['sets'], [
+      {
+        'exercise_id': 3,
+        'set_number': 1,
+        'reps_completed': 10,
+        'weight_kg': 20.5,
+      },
+      {
+        'exercise_id': 3,
+        'set_number': 2,
+        'reps_completed': 8,
+        'weight_kg': 22.0,
+      },
+      {
+        'exercise_id': 4,
+        'set_number': 1,
+        'weight_kg': 0.0,
+        'duration_seconds': 55,
+      },
+    ]);
+  });
+
+  testWidgets('completed sets reject missing per-set data', (
+    WidgetTester tester,
+  ) async {
+    Future<void> expectRejectedSet({
+      required Map<String, dynamic> exercise,
+      required String? reps,
+      required String weight,
+      String? duration,
+      required String expectedError,
+    }) async {
+      var logRequests = 0;
+      final api = _apiWith((request) async {
+        if (request.method == 'POST' && request.url.path == '/api/logs') {
+          logRequests++;
+        }
+        return _successResponse({'id': 8});
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WorkoutSessionScreen(
+            key: ValueKey(expectedError),
+            api: api,
+            token: 'test-token',
+            session: {
+              'exercises': [exercise],
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final checkbox = find.byKey(const ValueKey('set-complete-0-0'));
+      await tester.ensureVisible(checkbox);
+      await tester.tap(checkbox);
+
+      final hasReps = exercise.containsKey('reps');
+      if (hasReps) {
+        final repsField = find.byKey(const ValueKey('set-reps-0-0'));
+        await tester.ensureVisible(repsField);
+        await tester.enterText(repsField, reps ?? '');
+      }
+
+      final weightField = find.byKey(const ValueKey('set-weight-0-0'));
+      await tester.ensureVisible(weightField);
+      await tester.enterText(weightField, weight);
+
+      if (!hasReps && duration != null) {
+        final durationField = find.byKey(const ValueKey('set-duration-0-0'));
+        await tester.ensureVisible(durationField);
+        await tester.enterText(durationField, duration);
+      }
+      final finishButton = find.byKey(const ValueKey('workout-finish'));
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        finishButton,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(finishButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text(expectedError), findsOneWidget);
+      expect(logRequests, 0);
+    }
+
+    await expectRejectedSet(
+      exercise: {
+        'exercise': {'id': 3, 'name': 'Squat'},
+        'sets': 1,
+        'reps': 12,
+      },
+      reps: '0',
+      weight: '20',
+      expectedError: 'Enter valid completed reps for Squat, set 1.',
+    );
+    await expectRejectedSet(
+      exercise: {
+        'exercise': {'id': 3, 'name': 'Squat'},
+        'sets': 1,
+        'reps': 12,
+      },
+      reps: '10',
+      weight: '',
+      expectedError: 'Enter a valid weight for Squat, set 1.',
+    );
+    await expectRejectedSet(
+      exercise: {
+        'exercise': {'id': 4, 'name': 'Plank'},
+        'sets': 1,
+        'duration_seconds': 40,
+      },
+      reps: null,
+      weight: '0',
+      duration: '0',
+      expectedError: 'Enter a valid completed duration for Plank, set 1.',
+    );
+  });
+
+  testWidgets('workout API failures stay visible on the session screen', (
+    WidgetTester tester,
+  ) async {
+    final api = _apiWith((request) async {
+      if (request.method == 'POST' && request.url.path == '/api/logs') {
+        return http.Response(
+          jsonEncode({
+            'success': false,
+            'error': 'Workout logging is temporarily unavailable.',
+          }),
+          503,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return _successResponse(null, statusCode: 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WorkoutSessionScreen(
+          api: api,
+          token: 'test-token',
+          session: {
+            'id': 22,
+            'focus': 'Full Body',
+            'exercises': [
+              {
+                'exercise': {'id': 3, 'name': 'Squat', 'equipment': 'Barbell'},
+                'sets': 1,
+                'reps': 10,
+              },
+            ],
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('set-complete-0-0')));
+    await tester.enterText(find.byKey(const ValueKey('set-weight-0-0')), '20');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    final finishButton = find.byKey(const ValueKey('workout-finish'));
+    await tester.scrollUntilVisible(
+      finishButton,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(finishButton);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Workout logging is temporarily unavailable.'),
+      findsOneWidget,
+    );
+    expect(find.byType(WorkoutSessionScreen), findsOneWidget);
+  });
+
+  testWidgets('progress screen summarizes saved workout logs', (
+    WidgetTester tester,
+  ) async {
+    final loggedAt = DateTime.now().toIso8601String();
+    final api = _apiWith((request) async {
+      if (request.method == 'GET' && request.url.path == '/api/logs') {
+        return _successResponse([
+          {
+            'id': 1,
+            'user_id': 3,
+            'plan_session_id': null,
+            'logged_at': loggedAt,
+            'duration_minutes': 35,
+            'notes': 'Felt strong',
+          },
+        ]);
+      }
+      if (request.method == 'GET' && request.url.path == '/api/logs/1') {
+        return _successResponse({
+          'id': 1,
+          'user_id': 3,
+          'plan_session_id': null,
+          'logged_at': loggedAt,
+          'duration_minutes': 35,
+          'notes': 'Felt strong',
+          'sets': [],
+        });
+      }
+      return _successResponse(null, statusCode: 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProgressScreen(api: api, token: 'test-token'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your progress'), findsOneWidget);
+    expect(find.text('35'), findsOneWidget);
+    expect(find.text('1'), findsNWidgets(2));
+    await tester.scrollUntilVisible(
+      find.textContaining('Felt strong'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Felt strong'), findsOneWidget);
   });
 
   test('exercise API applies filters and parses exercise records', () async {
@@ -588,6 +986,20 @@ void main() {
       final requestPaths = <String>[];
       final api = _apiWith((request) async {
         requestPaths.add(request.url.path);
+        if (request.method == 'GET' && request.url.path == '/api/profile') {
+          return _successResponse({
+            'id': 1,
+            'user_id': 1,
+            'height_cm': null,
+            'weight_kg': null,
+            'goal': null,
+            'experience_level': null,
+            'days_per_week': null,
+            'session_duration_minutes': null,
+            'updated_at': null,
+            'equipment': [],
+          });
+        }
         if (request.method == 'GET' &&
             request.url.path == '/api/exercises/equipment') {
           return _successResponse([
@@ -617,6 +1029,7 @@ void main() {
       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), '175');
       await tester.enterText(fields.at(1), '72');
+      await tester.ensureVisible(find.widgetWithText(FilterChip, 'Dumbbells'));
       await tester.tap(find.widgetWithText(FilterChip, 'Dumbbells'));
       await tester.ensureVisible(find.text('Save profile'));
       await tester.tap(find.text('Save profile'));
@@ -630,6 +1043,8 @@ void main() {
       expect(find.textContaining('Profile update failed.'), findsOneWidget);
 
       expect(requestPaths, [
+        '/api/profile',
+        '/api/exercises/equipment',
         '/api/exercises/equipment',
         '/api/profile/equipment',
         '/api/profile',
@@ -733,7 +1148,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Weekly workout plan'), findsOneWidget);
+      expect(find.text('Weekly workout schedule'), findsOneWidget);
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -921,7 +1336,7 @@ void main() {
     expect(find.text('35 min'), findsOneWidget);
   });
 
-  testWidgets('Progress quick-access card navigates to WorkoutHistoryScreen', (
+  testWidgets('Workout History dashboard shortcuts open WorkoutHistoryScreen', (
     WidgetTester tester,
   ) async {
     final api = _apiWith((request) async {
@@ -941,11 +1356,60 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Progress'));
-    await tester.tap(find.text('Progress'));
+    final historyShortcut = find.descendant(
+      of: find.byType(GridView),
+      matching: find.text('Workout History'),
+    );
+    final historyAction = find.widgetWithText(TextButton, 'Workout History');
+    expect(find.text('Workout History'), findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byType(GridView),
+        matching: find.text('Progress'),
+      ),
+      findsNothing,
+    );
+
+    await tester.ensureVisible(historyShortcut);
+    await tester.tap(historyShortcut);
     await tester.pumpAndSettle();
 
     expect(find.byType(WorkoutHistoryScreen), findsOneWidget);
     expect(find.text('Workout history'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(historyAction);
+    await tester.tap(historyAction);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WorkoutHistoryScreen), findsOneWidget);
+  });
+
+  testWidgets('Progress bottom navigation opens the progress dashboard', (
+    WidgetTester tester,
+  ) async {
+    final api = _apiWith((request) async {
+      if (request.url.path == '/api/plans' ||
+          request.url.path == '/api/logs') {
+        return _successResponse([]);
+      }
+      return _successResponse(null, statusCode: 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(home: HomeScreen(api: api, token: 'test-token')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Progress'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProgressScreen), findsOneWidget);
+    expect(find.text('Your progress'), findsOneWidget);
   });
 }
