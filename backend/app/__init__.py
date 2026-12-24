@@ -83,13 +83,17 @@ def create_app(env: str = None) -> Flask:
     from .routes.auth import auth_bp
     from .routes.profile import profile_bp
     from .routes.exercises import exercises_bp
+    from .routes.my_exercises import my_exercises_bp
     from .routes.plans import plans_bp
+    from .routes.custom_plans import custom_plans_bp
     from .routes.logs import logs_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(profile_bp, url_prefix="/api/profile")
     app.register_blueprint(exercises_bp, url_prefix="/api/exercises")
+    app.register_blueprint(my_exercises_bp, url_prefix="/api/my-exercises")
     app.register_blueprint(plans_bp, url_prefix="/api/plans")
+    app.register_blueprint(custom_plans_bp, url_prefix="/api/custom-plans")
     app.register_blueprint(logs_bp, url_prefix="/api/logs")
 
     # Health-check endpoint

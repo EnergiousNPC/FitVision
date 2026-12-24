@@ -10,6 +10,12 @@ from .user import User                          # noqa: F401
 from .fitness_profile import FitnessProfile     # noqa: F401
 from .equipment import Equipment, UserEquipment # noqa: F401
 from .exercise import Exercise                  # noqa: F401
+from .custom_exercise import CustomExercise     # noqa: F401
+from .custom_workout_plan import (              # noqa: F401
+    CustomPlanDay,
+    CustomPlanExercise,
+    CustomWorkoutPlan,
+)
 from .workout_plan import WorkoutPlan, PlanSession, PlanExercise  # noqa: F401
 from .workout_log import WorkoutLog, SetLog     # noqa: F401
 from .photo_assessment import PhotoAssessment   # noqa: F401
