@@ -351,8 +351,26 @@ class ApiService {
 
   bool _isWorkoutLogSet(Object? value) {
     if (value is! Map<String, dynamic>) return false;
+    final exerciseId = value['exercise_id'];
+    final customExerciseId = value['custom_exercise_id'];
+    final hasSource = value.containsKey('source');
+    final source = value['source'];
+
+    final bool validReference;
+    if (hasSource) {
+      if (source == 'public') {
+        validReference = exerciseId is int && customExerciseId == null;
+      } else if (source == 'custom') {
+        validReference = exerciseId == null && customExerciseId is int;
+      } else {
+        validReference = false;
+      }
+    } else {
+      validReference = exerciseId is int && customExerciseId == null;
+    }
+
     return value['id'] is int &&
-        value['exercise_id'] is int &&
+        validReference &&
         value.containsKey('exercise_name') &&
         (value['exercise_name'] == null || value['exercise_name'] is String) &&
         value['set_number'] is int &&

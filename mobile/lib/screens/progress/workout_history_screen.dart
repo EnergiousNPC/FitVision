@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
 import '../../utils/app_colors.dart';
+import 'workout_history_detail_screen.dart';
 
 class WorkoutHistoryScreen extends StatefulWidget {
   const WorkoutHistoryScreen({super.key, this.api, this.token});
@@ -195,6 +196,21 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                 log: _logs[index],
                 accentColor: accentColor,
                 isDark: isDark,
+                onTap: () {
+                  final log = _logs[index];
+                  final logId = log['id'];
+                  if (logId is! int) return;
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => WorkoutHistoryDetailScreen(
+                        logId: logId,
+                        api: widget.api,
+                        token: widget.token,
+                        initialSummary: log,
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           );
@@ -209,11 +225,13 @@ class _WorkoutHistoryCard extends StatelessWidget {
     required this.log,
     required this.accentColor,
     required this.isDark,
+    this.onTap,
   });
 
   final Map<String, dynamic> log;
   final Color accentColor;
   final bool isDark;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -223,21 +241,24 @@ class _WorkoutHistoryCard extends StatelessWidget {
     final durationText = _formatDuration(log);
 
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: isDark ? 0.16 : 0.14),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.check_circle_outline_rounded,
-                color: accentColor,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: isDark ? 0.16 : 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.check_circle_outline_rounded,
+                  color: accentColor,
               ),
             ),
             const SizedBox(width: 14),
@@ -273,9 +294,15 @@ class _WorkoutHistoryCard extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(width: 8),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+            ),
           ],
         ),
       ),
+    ),
     );
   }
 

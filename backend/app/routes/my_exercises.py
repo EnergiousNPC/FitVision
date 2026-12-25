@@ -12,10 +12,12 @@ from urllib.parse import urlparse
 
 from flask import Blueprint, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
+from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
 from ..models.custom_exercise import CustomExercise
 from ..models.custom_workout_plan import CustomPlanExercise
+from ..models.workout_log import SetLog
 from ..utils.responses import error, success
 
 my_exercises_bp = Blueprint("my_exercises", __name__)
@@ -233,6 +235,23 @@ def delete_my_exercise(exercise_id: int):
             409,
         )
 
-    db.session.delete(exercise)
-    db.session.commit()
+    in_history = SetLog.query.filter_by(
+        custom_exercise_id=exercise_id
+    ).first()
+    if in_history:
+        return error(
+            "Cannot delete this custom exercise because it is referenced by "
+            "recorded workout history.",
+            409,
+        )
+
+    try:
+        db.session.delete(exercise)
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return error(
+            "Cannot delete this custom exercise because it is still referenced.",
+            409,
+        )
     return success({"deleted": True, "id": exercise_id})
