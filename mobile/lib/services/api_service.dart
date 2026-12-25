@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/body_weight_entry.dart';
 import '../models/exercise.dart';
 
 class ApiException implements Exception {
@@ -219,6 +220,97 @@ class ApiService {
     return data;
   }
 
+  Future<BodyWeightHistoryData> getBodyWeightHistory(String token) async {
+    final data = await _request('GET', '/body-weight', token: token);
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('The body weight response was invalid.');
+    }
+    final rawRecords = data['records'];
+    final rawSummary = data['summary'];
+    if (rawRecords is! List || rawSummary is! Map<String, dynamic>) {
+      throw const ApiException('The body weight response was invalid.');
+    }
+    try {
+      final records = <BodyWeightEntry>[];
+      for (final item in rawRecords) {
+        if (item is! Map<String, dynamic>) {
+          throw const ApiException('The body weight response was invalid.');
+        }
+        records.add(BodyWeightEntry.fromJson(item));
+      }
+      return BodyWeightHistoryData(
+        records: records,
+        summary: BodyWeightSummary.fromJson(rawSummary),
+      );
+    } on FormatException {
+      throw const ApiException('The body weight response was invalid.');
+    }
+  }
+
+  Future<BodyWeightEntry> saveBodyWeight(
+    String token, {
+    required double weightKg,
+    required DateTime recordedDate,
+    String? note,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/body-weight',
+      token: token,
+      body: {
+        'weight_kg': weightKg,
+        'recorded_date': _formatIsoDate(recordedDate),
+        'note': note?.trim().isEmpty ?? true ? null : note!.trim(),
+      },
+    );
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('The body weight response was invalid.');
+    }
+    try {
+      return BodyWeightEntry.fromJson(data);
+    } on FormatException {
+      throw const ApiException('The body weight response was invalid.');
+    }
+  }
+
+  Future<BodyWeightEntry> updateBodyWeight(
+    String token,
+    int recordId, {
+    required double weightKg,
+    required DateTime recordedDate,
+    String? note,
+  }) async {
+    final data = await _request(
+      'PUT',
+      '/body-weight/$recordId',
+      token: token,
+      body: {
+        'weight_kg': weightKg,
+        'recorded_date': _formatIsoDate(recordedDate),
+        'note': note?.trim().isEmpty ?? true ? null : note!.trim(),
+      },
+    );
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('The body weight response was invalid.');
+    }
+    try {
+      return BodyWeightEntry.fromJson(data);
+    } on FormatException {
+      throw const ApiException('The body weight response was invalid.');
+    }
+  }
+
+  Future<void> deleteBodyWeight(String token, int recordId) async {
+    await _request('DELETE', '/body-weight/$recordId', token: token);
+  }
+
+  String _formatIsoDate(DateTime date) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
   Future<List<Exercise>> getExercises(
     String token, {
     String? muscle,
@@ -428,6 +520,9 @@ class ApiService {
             headers: headers,
             body: jsonEncode(body ?? const {}),
           );
+          break;
+        case 'DELETE':
+          response = await _client.delete(uri, headers: headers);
           break;
         default:
           throw ApiException('Unsupported API request method: $method.');
