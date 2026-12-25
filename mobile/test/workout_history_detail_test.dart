@@ -277,4 +277,47 @@ void main() {
       );
     }
   });
+
+  testWidgets('WorkoutHistoryDetailScreen displays resolved and fallback titles', (
+    WidgetTester tester,
+  ) async {
+    Future<void> pumpWithTitle(String? workoutName) async {
+      final api = ApiService(
+        baseUrl: 'https://fitvision.example/api',
+        client: MockClient((_) async => _jsonResponse({
+          'success': true,
+          'data': {
+            'id': 10,
+            'user_id': 1,
+            'plan_session_id': null,
+            'workout_name': workoutName,
+            'logged_at': '2026-12-20T10:30:00Z',
+            'duration_minutes': 25,
+            'notes': null,
+            'sets': [],
+          },
+        })),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WorkoutHistoryDetailScreen(
+            key: ValueKey(workoutName),
+            logId: 10,
+            api: api,
+            token: 'test-token',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await pumpWithTitle('Upper Lower · Upper Body');
+    expect(find.text('Upper Lower · Upper Body'), findsOneWidget);
+
+    await pumpWithTitle('PPL Custom · Push');
+    expect(find.text('PPL Custom · Push'), findsOneWidget);
+
+    await pumpWithTitle(null);
+    expect(find.text('Workout'), findsOneWidget);
+  });
 }

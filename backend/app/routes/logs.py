@@ -8,12 +8,13 @@ GET  /api/logs/<id>   — get one log with all set data
 
 from flask import Blueprint, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 
 from ..extensions import db
 from ..models.custom_exercise import CustomExercise
 from ..models.custom_workout_plan import CustomPlanDay, CustomWorkoutPlan
 from ..models.workout_log import SetLog, WorkoutLog
+from ..models.workout_plan import PlanSession, WorkoutPlan
 from ..models.exercise import Exercise
 from ..utils.responses import success, error
 
@@ -51,7 +52,27 @@ def create_log():
     if not isinstance(sets_data, list):
         return error("'sets' must be a list.", 400)
 
+    plan_session_id = data.get("plan_session_id")
     custom_plan_day_id = data.get("custom_plan_day_id")
+    if plan_session_id is not None and custom_plan_day_id is not None:
+        return error(
+            "Specify at most one of plan_session_id or custom_plan_day_id.",
+            400,
+        )
+    if plan_session_id is not None:
+        if not isinstance(plan_session_id, int) or isinstance(plan_session_id, bool):
+            return error("plan_session_id must be an integer.", 400)
+        session = (
+            PlanSession.query
+            .join(WorkoutPlan)
+            .filter(
+                PlanSession.id == plan_session_id,
+                WorkoutPlan.user_id == user_id,
+            )
+            .first()
+        )
+        if not session:
+            return error(f"Plan session id={plan_session_id} not found.", 404)
     if custom_plan_day_id is not None:
         if not isinstance(custom_plan_day_id, int) or isinstance(custom_plan_day_id, bool):
             return error("custom_plan_day_id must be an integer.", 400)
@@ -132,12 +153,21 @@ def list_logs():
         "true",
         "yes",
     }
-    logs = (
+    query = (
         WorkoutLog.query
+        .options(
+            joinedload(WorkoutLog.plan_session).joinedload(PlanSession.plan),
+            joinedload(WorkoutLog.custom_plan_day).joinedload(CustomPlanDay.plan),
+        )
         .filter_by(user_id=user_id)
         .order_by(WorkoutLog.logged_at.desc())
-        .all()
     )
+    if include_sets:
+        query = query.options(
+            selectinload(WorkoutLog.set_logs).joinedload(SetLog.exercise),
+            selectinload(WorkoutLog.set_logs).joinedload(SetLog.custom_exercise),
+        )
+    logs = query.all()
     return success([log.to_dict(include_sets=include_sets) for log in logs])
 
 
@@ -149,6 +179,8 @@ def get_log(log_id: int):
     log = (
         WorkoutLog.query
         .options(
+            joinedload(WorkoutLog.plan_session).joinedload(PlanSession.plan),
+            joinedload(WorkoutLog.custom_plan_day).joinedload(CustomPlanDay.plan),
             selectinload(WorkoutLog.set_logs).joinedload(SetLog.exercise),
             selectinload(WorkoutLog.set_logs).joinedload(SetLog.custom_exercise),
         )

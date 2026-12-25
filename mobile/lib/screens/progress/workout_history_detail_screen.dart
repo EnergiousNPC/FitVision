@@ -465,7 +465,7 @@ class _WorkoutHistoryDetailScreenState
         return value.trim();
       }
     }
-    return 'Completed workout';
+    return 'Workout';
   }
 
   String? _formatDateTime(Object? raw) {

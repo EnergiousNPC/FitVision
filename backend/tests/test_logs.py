@@ -267,3 +267,81 @@ class TestCustomWorkoutLogging:
             json={"custom_plan_day_id": day_id, "sets": []},
         )
         assert day_resp.status_code == 404
+
+    def test_rejects_both_plan_references_and_resolves_titles(self, client):
+        from app.models.user import User
+        from app.models.workout_plan import PlanSession, WorkoutPlan
+
+        register_user(client, email="titles@example.com", username="titlesuser")
+        headers = auth_header(login_user(client, email="titles@example.com"))
+        user = User.query.filter_by(email="titles@example.com").first()
+
+        gen_plan = WorkoutPlan(user_id=user.id, name="Upper Lower", goal="build_muscle")
+        db.session.add(gen_plan)
+        db.session.flush()
+        gen_session = PlanSession(plan_id=gen_plan.id, day_number=1, focus="Upper Body")
+        db.session.add(gen_session)
+        db.session.commit()
+
+        pub_id = _seed_exercise()
+        cust_id = self._create_custom_exercise(client, headers, name="Cable Fly")
+        day_id = self._create_custom_plan_day(client, headers, cust_id)
+
+        # Both plan references supplied -> 400
+        both_plans = client.post(
+            "/api/logs",
+            headers=headers,
+            json={
+                "plan_session_id": gen_session.id,
+                "custom_plan_day_id": day_id,
+                "sets": [],
+            },
+        )
+        assert both_plans.status_code == 400
+
+        # Generated workout title resolution
+        gen_log = client.post(
+            "/api/logs",
+            headers=headers,
+            json={"plan_session_id": gen_session.id, "sets": [{"exercise_id": pub_id, "set_number": 1}]},
+        )
+        assert gen_log.status_code == 201
+        assert gen_log.get_json()["data"]["workout_name"] == "Upper Lower · Upper Body"
+
+        # Custom workout title resolution
+        cust_log = client.post(
+            "/api/logs",
+            headers=headers,
+            json={"custom_plan_day_id": day_id, "sets": [{"custom_exercise_id": cust_id, "set_number": 1}]},
+        )
+        assert cust_log.status_code == 201
+        assert cust_log.get_json()["data"]["workout_name"] == "PPL Custom · Push"
+
+        # Ad-hoc workout fallback title
+        adhoc_log = client.post(
+            "/api/logs",
+            headers=headers,
+            json={"sets": [{"exercise_id": pub_id, "set_number": 1}]},
+        )
+        assert adhoc_log.status_code == 201
+        assert adhoc_log.get_json()["data"]["workout_name"] == "Workout"
+
+    def test_historical_custom_exercise_cannot_be_deleted(self, client):
+        register_user(client, email="del1@example.com", username="delowner")
+        owner_headers = auth_header(login_user(client, email="del1@example.com"))
+        cust_id = self._create_custom_exercise(client, owner_headers, name="Seated Row")
+
+        log_resp = client.post(
+            "/api/logs",
+            headers=owner_headers,
+            json={"sets": [{"custom_exercise_id": cust_id, "set_number": 1}]},
+        )
+        assert log_resp.status_code == 201
+
+        del_resp = client.delete(f"/api/my-exercises/{cust_id}", headers=owner_headers)
+        assert del_resp.status_code == 409
+
+        register_user(client, email="del2@example.com", username="delother")
+        other_headers = auth_header(login_user(client, email="del2@example.com"))
+        other_del = client.delete(f"/api/my-exercises/{cust_id}", headers=other_headers)
+        assert other_del.status_code == 404
