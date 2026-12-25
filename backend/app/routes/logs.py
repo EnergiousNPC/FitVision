@@ -8,8 +8,10 @@ GET  /api/logs/<id>   — get one log with all set data
 
 from flask import Blueprint, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
+from sqlalchemy.orm import selectinload
+
 from ..extensions import db
-from ..models.workout_log import WorkoutLog, SetLog
+from ..models.workout_log import SetLog, WorkoutLog
 from ..models.exercise import Exercise
 from ..utils.responses import success, error
 
@@ -85,13 +87,18 @@ def create_log():
 def list_logs():
     """Return all of the user's workout logs, newest first."""
     user_id = int(get_jwt_identity())
+    include_sets = request.args.get("include_sets", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
     logs = (
         WorkoutLog.query
         .filter_by(user_id=user_id)
         .order_by(WorkoutLog.logged_at.desc())
         .all()
     )
-    return success([log.to_dict(include_sets=False) for log in logs])
+    return success([log.to_dict(include_sets=include_sets) for log in logs])
 
 
 @logs_bp.route("/<int:log_id>", methods=["GET"])
@@ -99,7 +106,12 @@ def list_logs():
 def get_log(log_id: int):
     """Return one workout log with its full set data."""
     user_id = int(get_jwt_identity())
-    log = WorkoutLog.query.filter_by(id=log_id, user_id=user_id).first()
+    log = (
+        WorkoutLog.query
+        .options(selectinload(WorkoutLog.set_logs).joinedload(SetLog.exercise))
+        .filter_by(id=log_id, user_id=user_id)
+        .first()
+    )
     if not log:
         return error("Log not found.", 404)
     return success(log.to_dict(include_sets=True))
