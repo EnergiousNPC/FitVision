@@ -87,6 +87,7 @@ def create_app(env: str = None) -> Flask:
     from .routes.plans import plans_bp
     from .routes.custom_plans import custom_plans_bp
     from .routes.logs import logs_bp
+    from .routes.body_weight import body_weight_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(profile_bp, url_prefix="/api/profile")
@@ -95,6 +96,7 @@ def create_app(env: str = None) -> Flask:
     app.register_blueprint(plans_bp, url_prefix="/api/plans")
     app.register_blueprint(custom_plans_bp, url_prefix="/api/custom-plans")
     app.register_blueprint(logs_bp, url_prefix="/api/logs")
+    app.register_blueprint(body_weight_bp, url_prefix="/api/body-weight")
 
     # Health-check endpoint
     @app.route("/api/health")
