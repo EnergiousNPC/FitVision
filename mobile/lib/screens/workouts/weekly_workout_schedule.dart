@@ -19,7 +19,8 @@ class WeeklyWorkoutSchedule extends StatefulWidget {
 
   final String planName;
   final List<Map<String, dynamic>> sessions;
-  final ValueChanged<Map<String, dynamic>>? onStartWorkout;
+  final void Function(Map<String, dynamic> session, DateTime scheduledDate)?
+      onStartWorkout;
 
   @override
   State<WeeklyWorkoutSchedule> createState() => _WeeklyWorkoutScheduleState();
@@ -306,7 +307,7 @@ class _WeeklyWorkoutScheduleState extends State<WeeklyWorkoutSchedule> {
             if (widget.onStartWorkout != null) ...[
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: () => widget.onStartWorkout!(session),
+                onPressed: () => widget.onStartWorkout!(session, _selectedDate),
                 icon: const Icon(Icons.play_arrow_rounded),
                 label: const Text('Start Workout'),
               ),

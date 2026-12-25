@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/custom_exercise.dart';
+import '../models/custom_workout_plan.dart';
 import '../models/exercise.dart';
 
 class ApiException implements Exception {
@@ -288,6 +290,155 @@ class ApiService {
     return equipment;
   }
 
+  Future<List<CustomExercise>> getMyExercises(String token) async {
+    final data = await _request('GET', '/my-exercises', token: token);
+    if (data is! List) {
+      throw const ApiException('The custom exercises response was invalid.');
+    }
+    try {
+      return data
+          .map((item) => CustomExercise.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } on TypeError {
+      throw const ApiException('The custom exercises response was invalid.');
+    } on FormatException catch (error) {
+      throw ApiException(error.message);
+    }
+  }
+
+  Future<CustomExercise> createMyExercise(
+    String token,
+    Map<String, Object?> payload,
+  ) async {
+    final data = await _request(
+      'POST',
+      '/my-exercises',
+      token: token,
+      body: payload,
+    );
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('The custom exercise response was invalid.');
+    }
+    try {
+      return CustomExercise.fromJson(data);
+    } on FormatException catch (error) {
+      throw ApiException(error.message);
+    }
+  }
+
+  Future<CustomExercise> updateMyExercise(
+    String token,
+    int exerciseId,
+    Map<String, Object?> payload,
+  ) async {
+    final data = await _request(
+      'PUT',
+      '/my-exercises/$exerciseId',
+      token: token,
+      body: payload,
+    );
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('The custom exercise response was invalid.');
+    }
+    try {
+      return CustomExercise.fromJson(data);
+    } on FormatException catch (error) {
+      throw ApiException(error.message);
+    }
+  }
+
+  Future<void> deleteMyExercise(String token, int exerciseId) async {
+    await _request('DELETE', '/my-exercises/$exerciseId', token: token);
+  }
+
+  Future<CustomPlanConfig> getCustomPlanConfig(String token) async {
+    final data = await _request('GET', '/custom-plans/config', token: token);
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('The custom plan config response was invalid.');
+    }
+    try {
+      return CustomPlanConfig.fromJson(data);
+    } on FormatException catch (error) {
+      throw ApiException(error.message);
+    }
+  }
+
+  Future<List<CustomWorkoutPlanSummary>> getCustomPlans(String token) async {
+    final data = await _request('GET', '/custom-plans', token: token);
+    if (data is! List) {
+      throw const ApiException('The custom plans response was invalid.');
+    }
+    try {
+      return data
+          .map(
+            (item) =>
+                CustomWorkoutPlanSummary.fromJson(item as Map<String, dynamic>),
+          )
+          .toList();
+    } on TypeError {
+      throw const ApiException('The custom plans response was invalid.');
+    } on FormatException catch (error) {
+      throw ApiException(error.message);
+    }
+  }
+
+  Future<CustomWorkoutPlan> getCustomPlan(String token, int planId) async {
+    final data = await _request('GET', '/custom-plans/$planId', token: token);
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('The custom plan response was invalid.');
+    }
+    try {
+      return CustomWorkoutPlan.fromJson(data);
+    } on FormatException catch (error) {
+      throw ApiException(error.message);
+    }
+  }
+
+  Future<CustomWorkoutPlan> createCustomPlan(
+    String token,
+    Map<String, Object?> payload,
+  ) async {
+    final data = await _request(
+      'POST',
+      '/custom-plans',
+      token: token,
+      body: payload,
+    );
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('The custom plan response was invalid.');
+    }
+    try {
+      return CustomWorkoutPlan.fromJson(data);
+    } on FormatException catch (error) {
+      throw ApiException(error.message);
+    }
+  }
+
+  Future<CustomWorkoutPlan> updateCustomPlan(
+    String token,
+    int planId,
+    Map<String, Object?> payload,
+  ) async {
+    final data = await _request(
+      'PUT',
+      '/custom-plans/$planId',
+      token: token,
+      body: payload,
+    );
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('The custom plan response was invalid.');
+    }
+    try {
+      return CustomWorkoutPlan.fromJson(data);
+    } on FormatException catch (error) {
+      throw ApiException(error.message);
+    }
+  }
+
+  Future<void> deleteCustomPlan(String token, int planId) async {
+    await _request('DELETE', '/custom-plans/$planId', token: token);
+  }
+
   AuthSession _authSession(Object? data) {
     if (data is! Map<String, dynamic> ||
         data['access_token'] is! String ||
@@ -428,6 +579,9 @@ class ApiService {
             headers: headers,
             body: jsonEncode(body ?? const {}),
           );
+          break;
+        case 'DELETE':
+          response = await _client.delete(uri, headers: headers);
           break;
         default:
           throw ApiException('Unsupported API request method: $method.');

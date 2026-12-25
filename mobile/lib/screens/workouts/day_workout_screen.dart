@@ -3,20 +3,34 @@ import 'package:flutter/material.dart';
 import '../../models/exercise.dart';
 import '../../services/api_service.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/workout_eligibility.dart';
 import '../exercises/exercise_detail_screen.dart';
 import 'workout_session_screen.dart';
 
-class DayWorkoutScreen extends StatelessWidget {
+class DayWorkoutScreen extends StatefulWidget {
   const DayWorkoutScreen({
     super.key,
     required this.session,
     this.api,
     this.token,
+    this.planName,
+    this.scheduledDate,
+    this.isCompleted = false,
   });
 
   final Map<String, dynamic> session;
   final ApiService? api;
   final String? token;
+  final String? planName;
+  final DateTime? scheduledDate;
+  final bool isCompleted;
+
+  @override
+  State<DayWorkoutScreen> createState() => _DayWorkoutScreenState();
+}
+
+class _DayWorkoutScreenState extends State<DayWorkoutScreen> {
+  late bool _isCompleted = widget.isCompleted;
 
   @override
   Widget build(BuildContext context) {
@@ -26,12 +40,28 @@ class DayWorkoutScreen extends StatelessWidget {
         ? AppColors.limeAccent
         : AppColors.limeAccentDark;
 
-    final dayNumber = session['day_number'] ?? '';
-    final focus = session['focus'] as String? ?? 'Workout';
-    final rawExercises = session['exercises'];
+    final dayNumber = widget.session['day_number'] ?? '';
+    final focus = widget.session['focus'] as String? ?? 'Workout';
+    final rawExercises = widget.session['exercises'];
     final exercises = rawExercises is List
         ? rawExercises.whereType<Map<String, dynamic>>().toList()
         : <Map<String, dynamic>>[];
+
+    final eligibility = widget.scheduledDate != null
+        ? evaluateWorkoutStartEligibility(
+            scheduledDate: widget.scheduledDate!,
+            today: DateTime.now(),
+            isCompleted: _isCompleted,
+          )
+        : _isCompleted
+            ? const WorkoutStartEligibility(
+                status: WorkoutStartStatus.completed,
+                reason: 'This workout has already been completed.',
+              )
+            : const WorkoutStartEligibility(
+                status: WorkoutStartStatus.eligible,
+                reason: '',
+              );
 
     return Scaffold(
       appBar: AppBar(title: Text('Day $dayNumber')),
@@ -88,10 +118,36 @@ class DayWorkoutScreen extends StatelessWidget {
                   if (exercises.isNotEmpty) ...[
                     const SizedBox(height: 24),
                     FilledButton.icon(
-                      onPressed: () => _startWorkout(context),
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      label: const Text('Start Workout'),
+                      onPressed: eligibility.canStart
+                          ? () => _startWorkout(context)
+                          : null,
+                      icon: Icon(
+                        eligibility.status == WorkoutStartStatus.completed
+                            ? Icons.check_circle_outline_rounded
+                            : eligibility.status == WorkoutStartStatus.future
+                                ? Icons.lock_clock_outlined
+                                : Icons.play_arrow_rounded,
+                      ),
+                      label: Text(
+                        eligibility.status == WorkoutStartStatus.completed
+                            ? 'Completed'
+                            : eligibility.status == WorkoutStartStatus.future
+                                ? 'Scheduled for later'
+                                : 'Start Workout',
+                      ),
                     ),
+                    if (!eligibility.canStart) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        eligibility.reason,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.7,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ],
               ),
@@ -103,8 +159,8 @@ class DayWorkoutScreen extends StatelessWidget {
   }
 
   Future<void> _startWorkout(BuildContext context) async {
-    final service = api;
-    final authToken = token;
+    final service = widget.api;
+    final authToken = widget.token;
     if (service == null || authToken == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Sign in to record a workout.')),
@@ -117,14 +173,17 @@ class DayWorkoutScreen extends StatelessWidget {
         builder: (context) => WorkoutSessionScreen(
           api: service,
           token: authToken,
-          session: session,
+          session: widget.session,
         ),
       ),
     );
-    if (saved == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Workout logged successfully.')),
-      );
+    if (saved == true && mounted) {
+      setState(() => _isCompleted = true);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Workout logged successfully.')),
+        );
+      }
     }
   }
 
@@ -200,8 +259,8 @@ class DayWorkoutScreen extends StatelessWidget {
         MaterialPageRoute<void>(
           builder: (context) => ExerciseDetailScreen(
             exerciseId: exerciseId,
-            api: api,
-            token: token,
+            api: widget.api,
+            token: widget.token,
             initialExercise: exercise,
           ),
         ),

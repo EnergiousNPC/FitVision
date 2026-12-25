@@ -130,7 +130,10 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
         }
 
         sets.add({
-          'exercise_id': exercise.id,
+          if (exercise.isCustom)
+            'custom_exercise_id': exercise.id
+          else
+            'exercise_id': exercise.id,
           'set_number': setIndex + 1,
           'reps_completed': ?reps,
           'weight_kg': weight,
@@ -149,10 +152,14 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
     });
     try {
       final sessionId = widget.session['id'];
+      final customPlanDayId = widget.session['custom_plan_day_id'];
       await widget.api.logWorkout(
         token: widget.token,
         workout: {
-          if (sessionId is int) 'plan_session_id': sessionId,
+          if (customPlanDayId is int)
+            'custom_plan_day_id': customPlanDayId
+          else if (sessionId is int)
+            'plan_session_id': sessionId,
           'duration_minutes': duration,
           if (_notesController.text.trim().isNotEmpty)
             'notes': _notesController.text.trim(),
@@ -362,6 +369,7 @@ class _WorkoutSetInput {
 class _WorkoutExercise {
   const _WorkoutExercise({
     required this.id,
+    required this.isCustom,
     required this.name,
     required this.sets,
     required this.reps,
@@ -370,6 +378,7 @@ class _WorkoutExercise {
   });
 
   final int id;
+  final bool isCustom;
   final String name;
   final int sets;
   final int? reps;
@@ -378,24 +387,31 @@ class _WorkoutExercise {
 
   factory _WorkoutExercise.fromJson(Map<String, dynamic> json) {
     final exercise = json['exercise'];
-    final id = exercise is Map<String, dynamic> ? exercise['id'] : null;
+    final id = exercise is Map<String, dynamic>
+        ? exercise['id']
+        : json['exercise_id'];
     final sets = json['sets'];
     if (id is! int || sets is! int || sets < 1) {
       throw const FormatException('This workout contains an invalid exercise.');
     }
+    final isCustom = json['source'] == 'custom';
     final reps = json['reps'];
     final durationSeconds = json['duration_seconds'];
+    final equipment = exercise is Map<String, dynamic>
+        ? exercise['equipment']
+        : null;
+    final name = exercise is Map<String, dynamic> && exercise['name'] is String
+        ? exercise['name'] as String
+        : 'Exercise';
     return _WorkoutExercise(
       id: id,
-      name: exercise['name'] is String
-          ? exercise['name'] as String
-          : 'Exercise',
+      isCustom: isCustom,
+      name: name,
       sets: sets,
       reps: reps is int ? reps : null,
       durationSeconds: durationSeconds is int ? durationSeconds : null,
       isBodyweight:
-          exercise['equipment'] is String &&
-          (exercise['equipment'] as String).toLowerCase() == 'bodyweight',
+          equipment is String && equipment.toLowerCase() == 'bodyweight',
     );
   }
 }

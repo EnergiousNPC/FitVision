@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../models/exercise.dart';
 import '../../services/api_service.dart';
 import 'exercise_detail_screen.dart';
+import 'my_exercises_screen.dart';
 
 class ExerciseLibraryScreen extends StatefulWidget {
   const ExerciseLibraryScreen({super.key, this.api, this.token});
@@ -109,11 +110,32 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-            child: Text(
-              'Exercise Library',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Exercise Library',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                   ),
+                ),
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) => MyExercisesScreen(
+                          api: widget.api,
+                          token: widget.token,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.folder_special_outlined, size: 18),
+                  label: const Text('My Exercises'),
+                ),
+              ],
             ),
           ),
           _buildFilters(muscleGroups),
