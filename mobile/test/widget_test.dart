@@ -505,7 +505,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Generate weekly plan'));
+    await tester.tap(find.text('Generate a New Plan'));
     await tester.pumpAndSettle();
 
     expect(find.text('Beginner General Fitness Plan'), findsOneWidget);
