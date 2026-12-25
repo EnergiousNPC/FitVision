@@ -54,8 +54,9 @@ void main() {
                 {
                   'id': 1,
                   'exercise_id': 10,
+                  'custom_exercise_id': null,
+                  'source': 'public',
                   'exercise_name': 'Bench Press',
-                  'is_custom': false,
                   'set_number': 1,
                   'reps_completed': 8,
                   'weight_kg': 70.0,
@@ -64,10 +65,10 @@ void main() {
                 },
                 {
                   'id': 2,
-                  'exercise_id': 11,
+                  'exercise_id': null,
                   'custom_exercise_id': 99,
+                  'source': 'custom',
                   'exercise_name': 'Cable Lateral Raise',
-                  'is_custom': true,
                   'set_number': 1,
                   'reps_completed': 12,
                   'weight_kg': null,
@@ -182,5 +183,98 @@ void main() {
 
     expect(find.text('Duration: 30 min'), findsOneWidget);
     expect(find.text('No recorded sets for this workout.'), findsOneWidget);
+  });
+
+  test('ApiService.getWorkoutLog validates public, custom, and invalid sets', () async {
+    Future<Map<String, dynamic>> fetchWithSet(Map<String, dynamic> setJson) async {
+      final api = ApiService(
+        baseUrl: 'https://fitvision.example/api',
+        client: MockClient((_) async => _jsonResponse({
+          'success': true,
+          'data': {
+            'id': 1,
+            'user_id': 1,
+            'plan_session_id': null,
+            'logged_at': '2026-12-20T10:30:00Z',
+            'duration_minutes': 30,
+            'notes': null,
+            'sets': [setJson],
+          },
+        })),
+      );
+      return api.getWorkoutLog('token', 1);
+    }
+
+    final validPublic = await fetchWithSet({
+      'id': 1,
+      'exercise_id': 5,
+      'custom_exercise_id': null,
+      'source': 'public',
+      'exercise_name': 'Squat',
+      'set_number': 1,
+      'reps_completed': 5,
+      'weight_kg': 100.0,
+      'duration_seconds': null,
+      'rpe': null,
+    });
+    expect(validPublic['sets'], hasLength(1));
+
+    final validCustom = await fetchWithSet({
+      'id': 2,
+      'exercise_id': null,
+      'custom_exercise_id': 12,
+      'source': 'custom',
+      'exercise_name': null,
+      'set_number': 1,
+      'reps_completed': null,
+      'weight_kg': null,
+      'duration_seconds': null,
+      'rpe': null,
+    });
+    expect(validCustom['sets'], hasLength(1));
+
+    for (final invalidSet in [
+      {
+        'id': 3,
+        'exercise_id': 5,
+        'custom_exercise_id': 12,
+        'source': 'public',
+        'exercise_name': 'Both',
+        'set_number': 1,
+        'reps_completed': 5,
+        'weight_kg': null,
+        'duration_seconds': null,
+        'rpe': null,
+      },
+      {
+        'id': 4,
+        'exercise_id': null,
+        'custom_exercise_id': null,
+        'source': 'custom',
+        'exercise_name': 'Neither',
+        'set_number': 1,
+        'reps_completed': 5,
+        'weight_kg': null,
+        'duration_seconds': null,
+        'rpe': null,
+      },
+      {
+        'id': 5,
+        'exercise_id': 5,
+        'custom_exercise_id': null,
+        'source': 'unknown',
+        'exercise_name': 'Bad source',
+        'set_number': 1,
+        'reps_completed': 5,
+        'weight_kg': null,
+        'duration_seconds': null,
+        'rpe': null,
+      },
+    ]) {
+      await expectLater(
+        fetchWithSet(invalidSet),
+        throwsA(isA<ApiException>()),
+      );
+    }
   });
 }

@@ -151,3 +151,119 @@ class TestGetLogDetail:
 
         resp = client.get("/api/logs/99999", headers=headers)
         assert resp.status_code == 404
+
+
+class TestCustomWorkoutLogging:
+    def _create_custom_exercise(self, client, headers, name="Cable Fly"):
+        resp = client.post(
+            "/api/my-exercises",
+            headers=headers,
+            json={"name": name, "muscle_group": "chest"},
+        )
+        assert resp.status_code == 201
+        return resp.get_json()["data"]["id"]
+
+    def _create_custom_plan_day(self, client, headers, custom_ex_id):
+        resp = client.post(
+            "/api/custom-plans",
+            headers=headers,
+            json={
+                "title": "PPL Custom",
+                "days": [
+                    {
+                        "day_number": 1,
+                        "focus": "Push",
+                        "exercises": [
+                            {"source": "custom", "exercise_id": custom_ex_id, "sets": 3, "reps": 10}
+                        ],
+                    }
+                ],
+            },
+        )
+        assert resp.status_code == 201
+        return resp.get_json()["data"]["days"][0]["id"]
+
+    def test_public_custom_and_mixed_workout_logging_and_detail(self, client):
+        register_user(client, email="mix@example.com", username="mixuser")
+        token = login_user(client, email="mix@example.com")
+        headers = auth_header(token)
+
+        pub_id = _seed_exercise()
+        cust_id = self._create_custom_exercise(client, headers, name="Cable Fly")
+        day_id = self._create_custom_plan_day(client, headers, cust_id)
+
+        resp = client.post(
+            "/api/logs",
+            headers=headers,
+            json={
+                "custom_plan_day_id": day_id,
+                "duration_minutes": 40,
+                "notes": "Mixed session",
+                "sets": [
+                    {"exercise_id": pub_id, "set_number": 1, "reps_completed": 8, "weight_kg": 80.0},
+                    {"custom_exercise_id": cust_id, "set_number": 1, "reps_completed": 12, "weight_kg": 15.0},
+                ],
+            },
+        )
+        assert resp.status_code == 201
+        created = resp.get_json()["data"]
+        assert created["custom_plan_day_id"] == day_id
+        assert len(created["sets"]) == 2
+        assert created["sets"][0]["source"] == "public"
+        assert created["sets"][0]["exercise_id"] == pub_id
+        assert created["sets"][0]["custom_exercise_id"] is None
+        assert created["sets"][0]["exercise_name"] == "Barbell Squat"
+        assert created["sets"][1]["source"] == "custom"
+        assert created["sets"][1]["exercise_id"] is None
+        assert created["sets"][1]["custom_exercise_id"] == cust_id
+        assert created["sets"][1]["exercise_name"] == "Cable Fly"
+
+        detail_resp = client.get(f"/api/logs/{created['id']}", headers=headers)
+        assert detail_resp.status_code == 200
+        detail = detail_resp.get_json()["data"]
+        assert detail["custom_plan_day_id"] == day_id
+        assert detail["sets"][1]["exercise_name"] == "Cable Fly"
+
+    def test_rejects_both_or_neither_exercise_reference(self, client):
+        register_user(client, email="xor@example.com", username="xoruser")
+        token = login_user(client, email="xor@example.com")
+        headers = auth_header(token)
+        pub_id = _seed_exercise()
+        cust_id = self._create_custom_exercise(client, headers)
+
+        both_resp = client.post(
+            "/api/logs",
+            headers=headers,
+            json={"sets": [{"exercise_id": pub_id, "custom_exercise_id": cust_id, "set_number": 1}]},
+        )
+        assert both_resp.status_code == 400
+
+        neither_resp = client.post(
+            "/api/logs",
+            headers=headers,
+            json={"sets": [{"set_number": 1, "reps_completed": 10}]},
+        )
+        assert neither_resp.status_code == 400
+
+    def test_rejects_other_users_custom_exercise_and_plan_day(self, client):
+        register_user(client, email="o1@example.com", username="ownerone")
+        owner_headers = auth_header(login_user(client, email="o1@example.com"))
+        cust_id = self._create_custom_exercise(client, owner_headers)
+        day_id = self._create_custom_plan_day(client, owner_headers, cust_id)
+
+        register_user(client, email="o2@example.com", username="ownertwo")
+        other_headers = auth_header(login_user(client, email="o2@example.com"))
+
+        ex_resp = client.post(
+            "/api/logs",
+            headers=other_headers,
+            json={"sets": [{"custom_exercise_id": cust_id, "set_number": 1}]},
+        )
+        assert ex_resp.status_code == 404
+
+        day_resp = client.post(
+            "/api/logs",
+            headers=other_headers,
+            json={"custom_plan_day_id": day_id, "sets": []},
+        )
+        assert day_resp.status_code == 404

@@ -425,7 +425,9 @@ class _WorkoutHistoryDetailScreenState
       final rawName = set['exercise_name'];
       final exerciseId = set['exercise_id'];
       final customId = set['custom_exercise_id'];
-      final isCustom = set['is_custom'] == true || customId != null;
+      final source = set['source'];
+      final isCustom =
+          source == 'custom' || set['is_custom'] == true || customId != null;
       final name = rawName is String && rawName.trim().isNotEmpty
           ? rawName.trim()
           : exerciseId is int
@@ -434,9 +436,12 @@ class _WorkoutHistoryDetailScreenState
           ? 'Custom exercise #$customId'
           : 'Unknown exercise';
       final key = '${isCustom ? 'c' : 'p'}:${customId ?? exerciseId ?? name}';
-      final sourceLabel = set.containsKey('is_custom') || customId != null
-          ? (isCustom ? 'Custom' : 'Public')
-          : null;
+      final sourceLabel =
+          source == 'custom' || source == 'public'
+              ? (source == 'custom' ? 'Custom' : 'Public')
+              : (set.containsKey('is_custom') || customId != null
+                    ? (isCustom ? 'Custom' : 'Public')
+                    : null);
 
       groups
           .putIfAbsent(
