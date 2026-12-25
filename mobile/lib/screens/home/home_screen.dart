@@ -298,13 +298,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openDayWorkout(
     BuildContext context,
-    Map<String, dynamic> session,
-  ) async {
+    Map<String, dynamic> session, {
+    DateTime? scheduledDate,
+  }) async {
     final dayNumber =
         session['day_number'] is int ? session['day_number'] as int : 1;
-    final scheduledDate = _scheduledDateForDayNumber(dayNumber);
+    final resolvedDate = scheduledDate ?? _scheduledDateForDayNumber(dayNumber);
     final sessionId = session['id'] is int ? session['id'] as int : null;
-    final isCompleted = _isSessionCompletedOnDate(sessionId, scheduledDate);
+    final isCompleted = _isSessionCompletedOnDate(sessionId, resolvedDate);
 
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -313,7 +314,7 @@ class _HomeScreenState extends State<HomeScreen> {
           api: widget.api,
           token: widget.token,
           planName: _workoutPlan?['name'] as String?,
-          scheduledDate: scheduledDate,
+          scheduledDate: resolvedDate,
           isCompleted: isCompleted,
         ),
       ),
@@ -935,7 +936,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       planName: planName,
                       sessions: sessions,
                       onStartWorkout: authenticated
-                          ? (session) => _openDayWorkout(context, session)
+                          ? (session, scheduledDate) => _openDayWorkout(
+                                context,
+                                session,
+                                scheduledDate: scheduledDate,
+                              )
                           : null,
                     ),
                   ] else if (!_isPlanLoading && _planError == null) ...[
