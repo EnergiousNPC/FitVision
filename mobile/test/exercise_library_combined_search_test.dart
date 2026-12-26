@@ -582,4 +582,77 @@ void main() {
       expect(find.text('Dumbbell Curl'), findsNothing);
     },
   );
+
+  testWidgets(
+    'ExerciseLibraryScreen shows public error banner and retry when public API fails but custom search matches',
+    (WidgetTester tester) async {
+      var failPublic = true;
+      var myExercisesCalls = 0;
+      final api = _mockApi((request) async {
+        if (request.url.path == '/api/exercises/equipment') {
+          return _jsonSuccess([]);
+        }
+        if (request.url.path == '/api/exercises') {
+          if (failPublic) {
+            return http.Response(
+              jsonEncode({'success': false, 'error': 'Public catalogue down'}),
+              500,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return _jsonSuccess([
+            {
+              'id': 10,
+              'name': 'Push-Up',
+              'muscle_group': 'chest',
+              'difficulty': 'beginner',
+              'equipment': 'Bodyweight',
+            },
+          ]);
+        }
+        if (request.url.path == '/api/my-exercises') {
+          myExercisesCalls++;
+          return _jsonSuccess([
+            {
+              'id': 5,
+              'name': 'My Push Press',
+              'muscle_group': 'shoulders',
+              'equipment': 'Barbell',
+            },
+          ]);
+        }
+        return _jsonSuccess(null, statusCode: 404);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ExerciseLibraryScreen(api: api, token: 'token'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Search for "Push" -> custom result is visible AND public error/retry is visible.
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Search exercises...'),
+        'Push',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('My Push Press'), findsOneWidget);
+      expect(find.text('Public catalogue down'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+
+      // Tapping Try again reloads public exercises only and clears the error.
+      failPublic = false;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Public catalogue down'), findsNothing);
+      expect(find.text('Push-Up'), findsOneWidget);
+      expect(find.text('My Push Press'), findsOneWidget);
+      expect(myExercisesCalls, 1);
+    },
+  );
 }

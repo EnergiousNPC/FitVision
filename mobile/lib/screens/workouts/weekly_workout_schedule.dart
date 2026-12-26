@@ -20,7 +20,7 @@ class WeeklyWorkoutSchedule extends StatefulWidget {
   final String planName;
   final List<Map<String, dynamic>> sessions;
   final void Function(Map<String, dynamic> session, DateTime scheduledDate)?
-      onStartWorkout;
+  onStartWorkout;
 
   @override
   State<WeeklyWorkoutSchedule> createState() => _WeeklyWorkoutScheduleState();

@@ -1390,15 +1390,16 @@ void main() {
     WidgetTester tester,
   ) async {
     final api = _apiWith((request) async {
-      if (request.url.path == '/api/plans' ||
-          request.url.path == '/api/logs') {
+      if (request.url.path == '/api/plans' || request.url.path == '/api/logs') {
         return _successResponse([]);
       }
       return _successResponse(null, statusCode: 404);
     });
 
     await tester.pumpWidget(
-      MaterialApp(home: HomeScreen(api: api, token: 'test-token')),
+      MaterialApp(
+        home: HomeScreen(api: api, token: 'test-token'),
+      ),
     );
     await tester.pumpAndSettle();
     await tester.tap(
@@ -1413,157 +1414,163 @@ void main() {
     expect(find.text('Your progress'), findsOneWidget);
   });
 
-  testWidgets('weekly schedule passes selected week date for start eligibility', (
-    WidgetTester tester,
-  ) async {
-    final todayWeekday = DateTime.now().weekday;
-    final api = _apiWith((request) async {
-      if (request.url.path == '/api/plans') {
-        return _successResponse([
-          {'id': 12},
-        ]);
-      }
-      if (request.url.path == '/api/plans/12') {
-        return _successResponse({
-          'id': 12,
-          'name': 'Recurring Plan',
-          'sessions': [
+  testWidgets(
+    'weekly schedule passes selected week date for start eligibility',
+    (WidgetTester tester) async {
+      final todayWeekday = DateTime.now().weekday;
+      final api = _apiWith((request) async {
+        if (request.url.path == '/api/plans') {
+          return _successResponse([
+            {'id': 12},
+          ]);
+        }
+        if (request.url.path == '/api/plans/12') {
+          return _successResponse({
+            'id': 12,
+            'name': 'Recurring Plan',
+            'sessions': [
+              {
+                'id': 99,
+                'day_number': todayWeekday,
+                'focus': 'Full Body',
+                'exercises': [
+                  {
+                    'exercise': {'id': 1, 'name': 'Squat'},
+                    'sets': 3,
+                    'reps': 10,
+                  },
+                ],
+              },
+            ],
+          });
+        }
+        if (request.url.path == '/api/logs') {
+          return _successResponse([]);
+        }
+        if (request.url.path == '/api/custom-plans') {
+          return _successResponse([]);
+        }
+        return _successResponse(null, statusCode: 404);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomeScreen(api: api, token: 'test-token'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Workouts'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Navigate to next week -> future date must be blocked.
+      await tester.tap(find.byTooltip('Next week'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Start Workout'));
+      await tester.tap(find.text('Start Workout'));
+      await tester.pumpAndSettle();
+      expect(find.text('Scheduled for later'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+
+      // Navigate back to current week -> today is eligible.
+      await tester.tap(find.byTooltip('Previous week'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Start Workout'));
+      await tester.tap(find.text('Start Workout'));
+      await tester.pumpAndSettle();
+      expect(find.text('Start Workout'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+
+      // Navigate to previous week -> past date is eligible.
+      await tester.tap(find.byTooltip('Previous week'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Start Workout'));
+      await tester.tap(find.text('Start Workout'));
+      await tester.pumpAndSettle();
+      expect(find.text('Start Workout'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'weekly schedule blocks already-completed workout on matching date',
+    (WidgetTester tester) async {
+      final now = DateTime.now();
+      final todayIso = now.toIso8601String();
+      final api = _apiWith((request) async {
+        if (request.url.path == '/api/plans') {
+          return _successResponse([
+            {'id': 12},
+          ]);
+        }
+        if (request.url.path == '/api/plans/12') {
+          return _successResponse({
+            'id': 12,
+            'name': 'Recurring Plan',
+            'sessions': [
+              {
+                'id': 99,
+                'day_number': now.weekday,
+                'focus': 'Full Body',
+                'exercises': [
+                  {
+                    'exercise': {'id': 1, 'name': 'Squat'},
+                    'sets': 3,
+                    'reps': 10,
+                  },
+                ],
+              },
+            ],
+          });
+        }
+        if (request.url.path == '/api/logs') {
+          return _successResponse([
             {
-              'id': 99,
-              'day_number': todayWeekday,
-              'focus': 'Full Body',
-              'exercises': [
-                {
-                  'exercise': {'id': 1, 'name': 'Squat'},
-                  'sets': 3,
-                  'reps': 10,
-                },
-              ],
+              'id': 501,
+              'user_id': 1,
+              'plan_session_id': 99,
+              'logged_at': todayIso,
+              'duration_minutes': 30,
+              'sets': [],
             },
-          ],
-        });
-      }
-      if (request.url.path == '/api/logs') {
-        return _successResponse([]);
-      }
-      if (request.url.path == '/api/custom-plans') {
-        return _successResponse([]);
-      }
-      return _successResponse(null, statusCode: 404);
-    });
+          ]);
+        }
+        if (request.url.path == '/api/custom-plans') {
+          return _successResponse([]);
+        }
+        return _successResponse(null, statusCode: 404);
+      });
 
-    await tester.pumpWidget(
-      MaterialApp(home: HomeScreen(api: api, token: 'test-token')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Workouts'),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomeScreen(api: api, token: 'test-token'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Workouts'),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    // Navigate to next week -> future date must be blocked.
-    await tester.tap(find.byTooltip('Next week'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Start Workout'));
-    await tester.tap(find.text('Start Workout'));
-    await tester.pumpAndSettle();
-    expect(find.text('Scheduled for later'), findsOneWidget);
+      await tester.ensureVisible(find.text('Start Workout'));
+      await tester.tap(find.text('Start Workout'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.arrow_back));
-    await tester.pumpAndSettle();
-
-    // Navigate back to current week -> today is eligible.
-    await tester.tap(find.byTooltip('Previous week'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Start Workout'));
-    await tester.tap(find.text('Start Workout'));
-    await tester.pumpAndSettle();
-    expect(find.text('Start Workout'), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.arrow_back));
-    await tester.pumpAndSettle();
-
-    // Navigate to previous week -> past date is eligible.
-    await tester.tap(find.byTooltip('Previous week'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Start Workout'));
-    await tester.tap(find.text('Start Workout'));
-    await tester.pumpAndSettle();
-    expect(find.text('Start Workout'), findsOneWidget);
-  });
-
-  testWidgets('weekly schedule blocks already-completed workout on matching date', (
-    WidgetTester tester,
-  ) async {
-    final now = DateTime.now();
-    final todayIso = now.toIso8601String();
-    final api = _apiWith((request) async {
-      if (request.url.path == '/api/plans') {
-        return _successResponse([
-          {'id': 12},
-        ]);
-      }
-      if (request.url.path == '/api/plans/12') {
-        return _successResponse({
-          'id': 12,
-          'name': 'Recurring Plan',
-          'sessions': [
-            {
-              'id': 99,
-              'day_number': now.weekday,
-              'focus': 'Full Body',
-              'exercises': [
-                {
-                  'exercise': {'id': 1, 'name': 'Squat'},
-                  'sets': 3,
-                  'reps': 10,
-                },
-              ],
-            },
-          ],
-        });
-      }
-      if (request.url.path == '/api/logs') {
-        return _successResponse([
-          {
-            'id': 501,
-            'user_id': 1,
-            'plan_session_id': 99,
-            'logged_at': todayIso,
-            'duration_minutes': 30,
-            'sets': [],
-          },
-        ]);
-      }
-      if (request.url.path == '/api/custom-plans') {
-        return _successResponse([]);
-      }
-      return _successResponse(null, statusCode: 404);
-    });
-
-    await tester.pumpWidget(
-      MaterialApp(home: HomeScreen(api: api, token: 'test-token')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Workouts'),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.ensureVisible(find.text('Start Workout'));
-    await tester.tap(find.text('Start Workout'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Completed'), findsOneWidget);
-    expect(
-      find.text('This workout has already been completed.'),
-      findsOneWidget,
-    );
-  });
+      expect(find.text('Completed'), findsOneWidget);
+      expect(
+        find.text('This workout has already been completed.'),
+        findsOneWidget,
+      );
+    },
+  );
 }

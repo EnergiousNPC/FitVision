@@ -450,10 +450,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 ),
               ),
             ),
-            TextButton(
-              onPressed: _loadLogs,
-              child: const Text('Retry'),
-            ),
+            TextButton(onPressed: _loadLogs, child: const Text('Retry')),
           ],
         ),
       ),

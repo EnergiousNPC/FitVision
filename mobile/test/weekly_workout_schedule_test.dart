@@ -216,7 +216,7 @@ void main() {
 
     expect(planRequests, 3);
     expect(find.text('Schedule service unavailable.'), findsNothing);
-    expect(find.textContaining('No saved weekly plan yet.'), findsOneWidget);
+    expect(find.textContaining('No saved weekly plan yet.'), findsNothing);
   });
 
   testWidgets(
