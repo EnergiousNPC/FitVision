@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../models/custom_workout_plan.dart';
 import '../profile/fitness_profile_screen.dart';
 import '../exercises/exercise_library_screen.dart';
 import '../progress/workout_history_screen.dart';
+import '../workouts/custom_plan_builder_screen.dart';
+import '../workouts/custom_plan_detail_screen.dart';
 import '../workouts/day_workout_screen.dart';
 import '../progress/progress_screen.dart';
 import '../workouts/weekly_workout_schedule.dart';
@@ -28,6 +31,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, dynamic>? _workoutPlan;
   String? _planError;
   bool _isPlanLoading = false;
+  List<CustomWorkoutPlanSummary> _customPlans = const [];
+  List<Map<String, dynamic>> _workoutLogs = const [];
+  bool _isCustomPlansLoading = false;
+  String? _customPlansError;
+  bool _showCustomRoutine = false;
   bool _isExitDialogOpen = false;
 
   @override
@@ -35,6 +43,8 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     if (widget.api != null && widget.token != null) {
       unawaited(_loadLatestPlan());
+      unawaited(_loadCustomPlans());
+      unawaited(_loadWorkoutLogs());
     }
   }
 
@@ -119,6 +129,94 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _loadCustomPlans() async {
+    final api = widget.api;
+    final token = widget.token;
+    if (api == null || token == null) {
+      return;
+    }
+
+    setState(() {
+      _isCustomPlansLoading = true;
+      _customPlansError = null;
+    });
+    try {
+      final plans = await api.getCustomPlans(token);
+      if (mounted) {
+        setState(() => _customPlans = plans);
+      }
+    } on ApiException catch (error) {
+      if (mounted) {
+        setState(() => _customPlansError = error.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _customPlansError = 'Failed to load custom routines.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isCustomPlansLoading = false);
+      }
+    }
+  }
+
+  Future<void> _openCustomPlanBuilder({int? planId}) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (context) => CustomPlanBuilderScreen(
+          api: widget.api,
+          token: widget.token,
+          planId: planId,
+        ),
+      ),
+    );
+    if (saved == true && mounted) {
+      await _loadCustomPlans();
+    }
+  }
+
+  Future<void> _deleteCustomPlan(CustomWorkoutPlanSummary plan) async {
+    final api = widget.api;
+    final token = widget.token;
+    if (api == null || token == null) {
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete custom plan?'),
+        content: Text('Delete "${plan.title}"? This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    try {
+      await api.deleteCustomPlan(token, plan.id);
+      if (mounted) {
+        await _loadCustomPlans();
+      }
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    }
+  }
+
   Future<void> _generateWorkoutPlan() async {
     final api = widget.api;
     final token = widget.token;
@@ -158,16 +256,71 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openDayWorkout(BuildContext context, Map<String, dynamic> session) {
-    Navigator.of(context).push(
+  Future<void> _loadWorkoutLogs() async {
+    final api = widget.api;
+    final token = widget.token;
+    if (api == null || token == null) {
+      return;
+    }
+    try {
+      final logs = await api.getWorkoutLogs(token);
+      if (mounted) {
+        setState(() => _workoutLogs = logs);
+      }
+    } on ApiException {
+      // Keep schedule non-blocking if logs fail to load.
+    }
+  }
+
+  DateTime _scheduledDateForDayNumber(int dayNumber) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final monday = today.subtract(Duration(days: today.weekday - 1));
+    return monday.add(Duration(days: dayNumber - 1));
+  }
+
+  bool _isSessionCompletedOnDate(int? planSessionId, DateTime scheduledDate) {
+    if (planSessionId == null) return false;
+    for (final log in _workoutLogs) {
+      if (log['plan_session_id'] != planSessionId) continue;
+      final rawDate = log['logged_at'] ?? log['completed_at'] ?? log['created_at'];
+      if (rawDate is! String) continue;
+      final parsed = DateTime.tryParse(rawDate)?.toLocal();
+      if (parsed != null &&
+          parsed.year == scheduledDate.year &&
+          parsed.month == scheduledDate.month &&
+          parsed.day == scheduledDate.day) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<void> _openDayWorkout(
+    BuildContext context,
+    Map<String, dynamic> session,
+  ) async {
+    final dayNumber =
+        session['day_number'] is int ? session['day_number'] as int : 1;
+    final scheduledDate = _scheduledDateForDayNumber(dayNumber);
+    final sessionId = session['id'] is int ? session['id'] as int : null;
+    final isCompleted = _isSessionCompletedOnDate(sessionId, scheduledDate);
+
+    await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (context) => DayWorkoutScreen(
           session: session,
           api: widget.api,
           token: widget.token,
+          planName: _workoutPlan?['name'] as String?,
+          scheduledDate: scheduledDate,
+          isCompleted: isCompleted,
         ),
       ),
     );
+    if (mounted) {
+      await _loadWorkoutLogs();
+    }
   }
 
   Future<void> _handleBackPress() async {
@@ -613,7 +766,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: theme.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 18),
-                  if (authenticated)
+                  if (authenticated) ...[
                     FilledButton.icon(
                       onPressed: _isPlanLoading ? null : _generateWorkoutPlan,
                       icon: _isPlanLoading
@@ -626,12 +779,113 @@ class _HomeScreenState extends State<HomeScreen> {
                       label: Text(
                         _isPlanLoading
                             ? 'Loading plan...'
-                            : _workoutPlan == null
-                            ? 'Generate weekly plan'
-                            : 'Generate a new plan',
+                            : 'Generate a New Plan',
                       ),
-                    )
-                  else
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () => _openCustomPlanBuilder(),
+                      icon: const Icon(Icons.edit_note_rounded),
+                      label: const Text('Create a Custom Workout'),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () =>
+                                setState(() => _showCustomRoutine = false),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: !_showCustomRoutine
+                                  ? theme.colorScheme.primary.withValues(
+                                      alpha: 0.16,
+                                    )
+                                  : null,
+                            ),
+                            child: const Text('See Your Generated Routine'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () =>
+                                setState(() => _showCustomRoutine = true),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: _showCustomRoutine
+                                  ? theme.colorScheme.primary.withValues(
+                                      alpha: 0.16,
+                                    )
+                                  : null,
+                            ),
+                            child: const Text('See Your Custom Routine'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_showCustomRoutine) ...[
+                      const SizedBox(height: 20),
+                      if (_isCustomPlansLoading && _customPlans.isEmpty)
+                        const Center(child: CircularProgressIndicator())
+                      else if (_customPlansError != null &&
+                          _customPlans.isEmpty)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _customPlansError!,
+                              style: TextStyle(color: theme.colorScheme.error),
+                            ),
+                            TextButton.icon(
+                              onPressed: _loadCustomPlans,
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: const Text('Retry loading custom routines'),
+                            ),
+                          ],
+                        )
+                      else if (_customPlans.isEmpty)
+                        const Text(
+                          'No custom routines yet. Tap "Create a Custom Workout" to build one.',
+                        )
+                      else
+                        for (var i = 0; i < _customPlans.length; i++) ...[
+                          Card(
+                            clipBehavior: Clip.antiAlias,
+                            child: ListTile(
+                              title: Text(
+                                _customPlans[i].title,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '${_customPlans[i].dayCount} day${_customPlans[i].dayCount == 1 ? '' : 's'}',
+                              ),
+                              trailing: IconButton(
+                                tooltip: 'Delete custom plan',
+                                onPressed: () =>
+                                    _deleteCustomPlan(_customPlans[i]),
+                                icon: const Icon(Icons.delete_outline_rounded),
+                              ),
+                              onTap: () {
+                                Navigator.of(context).push<void>(
+                                  MaterialPageRoute<void>(
+                                    builder: (context) =>
+                                        CustomPlanDetailScreen(
+                                      planId: _customPlans[i].id,
+                                      api: widget.api,
+                                      token: widget.token,
+                                      onWorkoutCompleted: _loadWorkoutLogs,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          if (i < _customPlans.length - 1)
+                            const SizedBox(height: 10),
+                        ],
+                    ],
+                  ] else
                     const Text(
                       'Sign in to generate and save a weekly workout plan.',
                     ),
@@ -651,7 +905,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                   ],
-                  if (_workoutPlan != null) ...[
+                  if (!_showCustomRoutine && _workoutPlan != null) ...[
                     const SizedBox(height: 20),
                     Card(
                       child: Padding(
