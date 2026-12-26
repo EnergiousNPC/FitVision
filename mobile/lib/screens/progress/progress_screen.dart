@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
+import 'body_weight_screen.dart';
 
 int calculateWeeklyWorkoutCount(
   List<Map<String, dynamic>> logs, {
@@ -396,6 +397,27 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 )
               else
                 for (final log in _logs) _buildLogTile(context, log),
+              const SizedBox(height: 24),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.monitor_weight_outlined),
+                  title: const Text('Body weight tracking'),
+                  subtitle: const Text(
+                    'Record measurements and view your body weight trend.',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => BodyWeightScreen(
+                          api: widget.api,
+                          token: widget.token,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
             ],
           ],
         ),
@@ -428,10 +450,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 ),
               ),
             ),
-            TextButton(
-              onPressed: _loadLogs,
-              child: const Text('Retry'),
-            ),
+            TextButton(onPressed: _loadLogs, child: const Text('Retry')),
           ],
         ),
       ),

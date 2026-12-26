@@ -123,7 +123,7 @@ void main() {
           body: WeeklyWorkoutSchedule(
             planName: 'Plan',
             sessions: [_session()],
-            onStartWorkout: (session) => startedSession = session,
+            onStartWorkout: (session, _) => startedSession = session,
           ),
         ),
       ),
@@ -239,7 +239,7 @@ void main() {
               child: WeeklyWorkoutSchedule(
                 planName: 'Weekly Plan',
                 sessions: [mondaySession, sundaySession],
-                onStartWorkout: (session) => startedSession = session,
+                onStartWorkout: (session, _) => startedSession = session,
               ),
             ),
           ),

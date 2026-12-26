@@ -47,7 +47,6 @@ void main() {
           ]);
         }
         if (request.url.path == '/api/my-exercises') {
-          myExercisesCalls++;
           return _jsonSuccess([
             {
               'id': 5,
@@ -76,7 +75,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Public Exercises'), findsOneWidget);
-      expect(find.text('My Exercises'), findsNWidgets(2)); // header button + section
+      expect(
+        find.text('My Exercises'),
+        findsNWidgets(2),
+      ); // header button + section
       expect(find.text('Push-Up'), findsOneWidget);
       expect(find.text('My Push Press'), findsOneWidget);
 
@@ -213,7 +215,6 @@ void main() {
           );
         }
         if (request.url.path == '/api/my-exercises') {
-          myExercisesCalls++;
           return _jsonSuccess([
             {
               'id': 9,
@@ -276,13 +277,8 @@ void main() {
           ]);
         }
         if (request.url.path == '/api/my-exercises') {
-          myExercisesCalls++;
           return _jsonSuccess([
-            {
-              'id': 5,
-              'name': 'My Push Press',
-              'muscle_group': 'shoulders',
-            },
+            {'id': 5, 'name': 'My Push Press', 'muscle_group': 'shoulders'},
           ]);
         }
         return _jsonSuccess(null, statusCode: 404);
@@ -365,13 +361,8 @@ void main() {
           ]);
         }
         if (request.url.path == '/api/my-exercises') {
-          myExercisesCalls++;
           return _jsonSuccess([
-            {
-              'id': 5,
-              'name': 'My Squat Variation',
-              'muscle_group': 'legs',
-            },
+            {'id': 5, 'name': 'My Squat Variation', 'muscle_group': 'legs'},
           ]);
         }
         return _jsonSuccess(null, statusCode: 404);
@@ -439,7 +430,6 @@ void main() {
           ]);
         }
         if (request.url.path == '/api/my-exercises') {
-          myExercisesCalls++;
           return _jsonSuccess([
             {
               'id': 9,
@@ -560,7 +550,6 @@ void main() {
           ]);
         }
         if (request.url.path == '/api/my-exercises') {
-          myExercisesCalls++;
           return _jsonSuccess([]);
         }
         return _jsonSuccess(null, statusCode: 404);

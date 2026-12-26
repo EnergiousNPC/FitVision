@@ -18,5 +18,6 @@ from .custom_workout_plan import (              # noqa: F401
 )
 from .workout_plan import WorkoutPlan, PlanSession, PlanExercise  # noqa: F401
 from .workout_log import WorkoutLog, SetLog     # noqa: F401
+from .body_weight_log import BodyWeightLog      # noqa: F401
 from .photo_assessment import PhotoAssessment   # noqa: F401
 from .user_feedback import UserFeedback         # noqa: F401

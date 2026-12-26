@@ -283,7 +283,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (planSessionId == null) return false;
     for (final log in _workoutLogs) {
       if (log['plan_session_id'] != planSessionId) continue;
-      final rawDate = log['logged_at'] ?? log['completed_at'] ?? log['created_at'];
+      final rawDate =
+          log['logged_at'] ?? log['completed_at'] ?? log['created_at'];
       if (rawDate is! String) continue;
       final parsed = DateTime.tryParse(rawDate)?.toLocal();
       if (parsed != null &&
@@ -298,13 +299,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openDayWorkout(
     BuildContext context,
-    Map<String, dynamic> session,
-  ) async {
-    final dayNumber =
-        session['day_number'] is int ? session['day_number'] as int : 1;
-    final scheduledDate = _scheduledDateForDayNumber(dayNumber);
+    Map<String, dynamic> session, {
+    DateTime? scheduledDate,
+  }) async {
+    final dayNumber = session['day_number'] is int
+        ? session['day_number'] as int
+        : 1;
+    final resolvedDate = scheduledDate ?? _scheduledDateForDayNumber(dayNumber);
     final sessionId = session['id'] is int ? session['id'] as int : null;
-    final isCompleted = _isSessionCompletedOnDate(sessionId, scheduledDate);
+    final isCompleted = _isSessionCompletedOnDate(sessionId, resolvedDate);
 
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -313,7 +316,7 @@ class _HomeScreenState extends State<HomeScreen> {
           api: widget.api,
           token: widget.token,
           planName: _workoutPlan?['name'] as String?,
-          scheduledDate: scheduledDate,
+          scheduledDate: resolvedDate,
           isCompleted: isCompleted,
         ),
       ),
@@ -838,7 +841,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             TextButton.icon(
                               onPressed: _loadCustomPlans,
                               icon: const Icon(Icons.refresh_rounded),
-                              label: const Text('Retry loading custom routines'),
+                              label: const Text(
+                                'Retry loading custom routines',
+                              ),
                             ),
                           ],
                         )
@@ -871,11 +876,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                   MaterialPageRoute<void>(
                                     builder: (context) =>
                                         CustomPlanDetailScreen(
-                                      planId: _customPlans[i].id,
-                                      api: widget.api,
-                                      token: widget.token,
-                                      onWorkoutCompleted: _loadWorkoutLogs,
-                                    ),
+                                          planId: _customPlans[i].id,
+                                          api: widget.api,
+                                          token: widget.token,
+                                          onWorkoutCompleted: _loadWorkoutLogs,
+                                        ),
                                   ),
                                 );
                               },
@@ -935,7 +940,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       planName: planName,
                       sessions: sessions,
                       onStartWorkout: authenticated
-                          ? (session) => _openDayWorkout(context, session)
+                          ? (session, scheduledDate) => _openDayWorkout(
+                              context,
+                              session,
+                              scheduledDate: scheduledDate,
+                            )
                           : null,
                     ),
                   ] else if (!_isPlanLoading && _planError == null) ...[
