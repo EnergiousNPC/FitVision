@@ -26,6 +26,8 @@ def upgrade():
         sa.Column("note", sa.Text(), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
+        # Literal bounds (20..500) are intentionally retained so this historical
+        # migration remains deterministic regardless of runtime constant edits.
         sa.CheckConstraint(
             "weight_kg >= 20 AND weight_kg <= 500",
             name="ck_body_weight_logs_positive_weight",

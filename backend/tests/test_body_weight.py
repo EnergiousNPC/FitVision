@@ -38,7 +38,7 @@ class TestBodyWeight:
             )
             assert resp.status_code == 400
 
-        for bad_date in ("2026-13-45", "not-a-date", "", None):
+        for bad_date in ("2026-13-45", "2026-02-30", "20261226", "2026-W52-6", "not-a-date", "", None):
             resp = client.post(
                 "/api/body-weight",
                 headers=headers,

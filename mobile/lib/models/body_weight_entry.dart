@@ -1,5 +1,18 @@
 const double kMinBodyWeightKg = 20.0;
 const double kMaxBodyWeightKg = 500.0;
+final DateTime kEarliestBodyWeightDate = DateTime(2000);
+
+DateTime bodyWeightMinDate([DateTime? initialDate]) {
+  if (initialDate != null && initialDate.isBefore(kEarliestBodyWeightDate)) {
+    return DateTime(initialDate.year, initialDate.month, initialDate.day);
+  }
+  return kEarliestBodyWeightDate;
+}
+
+DateTime bodyWeightMaxDate([DateTime? reference]) {
+  final now = reference ?? DateTime.now();
+  return DateTime(now.year, now.month, now.day);
+}
 
 class BodyWeightEntry {
   const BodyWeightEntry({
@@ -82,10 +95,7 @@ class BodyWeightSummary {
 }
 
 class BodyWeightHistoryData {
-  const BodyWeightHistoryData({
-    required this.records,
-    required this.summary,
-  });
+  const BodyWeightHistoryData({required this.records, required this.summary});
 
   final List<BodyWeightEntry> records;
   final BodyWeightSummary summary;

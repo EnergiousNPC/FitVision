@@ -9,6 +9,7 @@ DELETE /api/body-weight/<id>  — delete an owned body weight record
 
 from datetime import date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+import re
 
 from flask import Blueprint, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
@@ -39,11 +40,17 @@ def _parse_weight(raw) -> Decimal | None:
     return dec.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
 def _parse_date(raw) -> date | None:
-    if not isinstance(raw, str) or not raw.strip():
+    if not isinstance(raw, str):
+        return None
+    cleaned = raw.strip()
+    if not _ISO_DATE_RE.fullmatch(cleaned):
         return None
     try:
-        return date.fromisoformat(raw.strip())
+        return date.fromisoformat(cleaned)
     except ValueError:
         return None
 

@@ -19,7 +19,7 @@ class BodyWeightLog(db.Model):
             name="uq_body_weight_logs_user_date",
         ),
         db.CheckConstraint(
-            "weight_kg >= 20 AND weight_kg <= 500",
+            f"weight_kg >= {int(MIN_BODY_WEIGHT_KG)} AND weight_kg <= {int(MAX_BODY_WEIGHT_KG)}",
             name="ck_body_weight_logs_positive_weight",
         ),
     )

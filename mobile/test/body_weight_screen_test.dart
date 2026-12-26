@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:fitvision/models/body_weight_entry.dart';
 import 'package:fitvision/screens/progress/body_weight_screen.dart';
 import 'package:fitvision/services/api_service.dart';
 import 'package:flutter/material.dart';
@@ -35,7 +36,9 @@ void main() {
       }
       final latest = records.first['weight_kg'] as double;
       final first = records.last['weight_kg'] as double;
-      final prev = records.length > 1 ? records[1]['weight_kg'] as double : null;
+      final prev = records.length > 1
+          ? records[1]['weight_kg'] as double
+          : null;
       return {
         'count': records.length,
         'latest_weight_kg': latest,
@@ -54,7 +57,8 @@ void main() {
             'data': {'records': records, 'summary': buildSummary()},
           });
         }
-        if (request.method == 'POST' && request.url.path == '/api/body-weight') {
+        if (request.method == 'POST' &&
+            request.url.path == '/api/body-weight') {
           final body = jsonDecode(request.body) as Map<String, dynamic>;
           final entry = {
             'id': 1,
@@ -64,29 +68,44 @@ void main() {
             'note': body['note'],
           };
           records.insert(0, entry);
-          return _jsonResponse({'success': true, 'data': entry}, statusCode: 201);
+          return _jsonResponse({
+            'success': true,
+            'data': entry,
+          }, statusCode: 201);
         }
-        if (request.method == 'PUT' && request.url.path == '/api/body-weight/1') {
+        if (request.method == 'PUT' &&
+            request.url.path == '/api/body-weight/1') {
           final body = jsonDecode(request.body) as Map<String, dynamic>;
           records[0]['weight_kg'] = (body['weight_kg'] as num).toDouble();
           records[0]['note'] = body['note'];
           return _jsonResponse({'success': true, 'data': records[0]});
         }
-        if (request.method == 'DELETE' && request.url.path == '/api/body-weight/1') {
-          debugPrint('MOCK DELETE called');
+        if (request.method == 'DELETE' &&
+            request.url.path == '/api/body-weight/1') {
           records.clear();
-          return _jsonResponse({'success': true, 'data': {'deleted': true, 'id': 1}});
+          return _jsonResponse({
+            'success': true,
+            'data': {'deleted': true, 'id': 1},
+          });
         }
-        return _jsonResponse({'success': false, 'error': 'Not found'}, statusCode: 404);
+        return _jsonResponse({
+          'success': false,
+          'error': 'Not found',
+        }, statusCode: 404);
       }),
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: BodyWeightScreen(api: api, token: 'test-token')),
+      MaterialApp(
+        home: BodyWeightScreen(api: api, token: 'test-token'),
+      ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('No body weight measurements recorded yet'), findsOneWidget);
+    expect(
+      find.textContaining('No body weight measurements recorded yet'),
+      findsOneWidget,
+    );
     expect(find.text('—'), findsNWidgets(4));
 
     // Add measurement
@@ -113,9 +132,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
-    debugPrint('Texts after delete: ${find.byType(Text).evaluate().map((e) => (e.widget as Text).data).toList()}');
 
-    expect(find.textContaining('No body weight measurements recorded yet'), findsOneWidget);
+    expect(
+      find.textContaining('No body weight measurements recorded yet'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('BodyWeightScreen shows error state and retries', (
@@ -126,10 +147,10 @@ void main() {
       baseUrl: 'https://fitvision.example/api',
       client: MockClient((_) async {
         if (fail) {
-          return _jsonResponse(
-            {'success': false, 'error': 'Server unavailable'},
-            statusCode: 500,
-          );
+          return _jsonResponse({
+            'success': false,
+            'error': 'Server unavailable',
+          }, statusCode: 500);
         }
         return _jsonResponse({
           'success': true,
@@ -161,7 +182,9 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: BodyWeightScreen(api: api, token: 'test-token')),
+      MaterialApp(
+        home: BodyWeightScreen(api: api, token: 'test-token'),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -178,14 +201,26 @@ void main() {
   test('ApiService.getBodyWeightHistory rejects malformed responses', () async {
     final api = ApiService(
       baseUrl: 'https://fitvision.example/api',
-      client: MockClient((_) async => _jsonResponse({
-        'success': true,
-        'data': {'records': 'bad', 'summary': {}},
-      })),
+      client: MockClient(
+        (_) async => _jsonResponse({
+          'success': true,
+          'data': {'records': 'bad', 'summary': {}},
+        }),
+      ),
     );
     await expectLater(
       api.getBodyWeightHistory('token'),
       throwsA(isA<ApiException>()),
     );
   });
+
+  test(
+    'body weight date picker policy prevents future dates and allows historical edits',
+    () {
+      final today = DateTime(2026, 12, 26, 15, 30);
+      expect(bodyWeightMaxDate(today), DateTime(2026, 12, 26));
+      expect(bodyWeightMinDate(), DateTime(2000));
+      expect(bodyWeightMinDate(DateTime(1995, 5, 10)), DateTime(1995, 5, 10));
+    },
+  );
 }

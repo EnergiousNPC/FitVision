@@ -118,17 +118,24 @@ class _BodyWeightScreenState extends State<BodyWeightScreen> {
                         onPressed: isSubmitting
                             ? null
                             : () async {
+                                final maxDate = bodyWeightMaxDate();
+                                final initial = selectedDate.isAfter(maxDate)
+                                    ? maxDate
+                                    : selectedDate;
                                 final picked = await showDatePicker(
                                   context: context,
-                                  initialDate: selectedDate,
-                                  firstDate: DateTime(2000),
-                                  lastDate: DateTime(2100),
+                                  initialDate: initial,
+                                  firstDate: bodyWeightMinDate(initial),
+                                  lastDate: maxDate,
                                 );
                                 if (picked != null) {
                                   setDialogState(() => selectedDate = picked);
                                 }
                               },
-                        icon: const Icon(Icons.calendar_today_rounded, size: 18),
+                        icon: const Icon(
+                          Icons.calendar_today_rounded,
+                          size: 18,
+                        ),
                         label: Text('Date: ${_formatDate(selectedDate)}'),
                       ),
                       const SizedBox(height: 12),
@@ -302,9 +309,7 @@ class _BodyWeightScreenState extends State<BodyWeightScreen> {
               label: const Text('Add weight'),
             )
           : null,
-      body: SafeArea(
-        child: _buildBody(context, authenticated, accentColor),
-      ),
+      body: SafeArea(child: _buildBody(context, authenticated, accentColor)),
     );
   }
 
@@ -353,7 +358,8 @@ class _BodyWeightScreenState extends State<BodyWeightScreen> {
       );
     }
 
-    final data = _data ??
+    final data =
+        _data ??
         const BodyWeightHistoryData(
           records: [],
           summary: BodyWeightSummary(count: 0),
@@ -479,7 +485,8 @@ class _BodyWeightScreenState extends State<BodyWeightScreen> {
                       alpha: 0.14,
                     ),
                     labelStyle:
-                        theme.textTheme.labelSmall ?? const TextStyle(fontSize: 11),
+                        theme.textTheme.labelSmall ??
+                        const TextStyle(fontSize: 11),
                   ),
                 ),
               ),
