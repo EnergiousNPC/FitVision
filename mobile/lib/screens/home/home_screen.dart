@@ -947,18 +947,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             )
                           : null,
                     ),
-                  ] else if (!_isPlanLoading && _planError == null) ...[
-                    const SizedBox(height: 20),
-                    const Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Text(
-                          'No saved weekly plan yet. Generate one from your '
-                          'profile to add workouts to this schedule.',
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ),
                   ],
                 ],
               ),
